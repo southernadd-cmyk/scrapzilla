@@ -59,12 +59,26 @@ public partial class Yard
         }
         note="Impact!  /  "+Roster.Names[target%9]+" recovered";
         var contact=aim+Vector3.up*1.2f;
+        // Fracture the machine casing along its seams before applying impulses.
+        var shell=wreck.GetChild(0);
+        shell.gameObject.SetActive(false);
+        for(int x=-1;x<=1;x++)
+        for(int z=-1;z<=1;z+=2)
+        {
+            var shard=Piece(wreck,x==0?Iron:Rust,x,.66f,z*.82f,.94f,1.05f,.085f);
+            shard.localRotation=Quaternion.Euler(0,0,x*6);
+            Piece(wreck,Pipe,x,1.22f,z*.46f,.91f,.07f,.76f);
+        }
         foreach(Transform child in wreck)
         {
-            child.gameObject.AddComponent<BoxCollider>();
+            if(!child.gameObject.activeSelf)continue;
+            var collider=child.gameObject.AddComponent<BoxCollider>();
+            collider.size=Vector3.one*.72f;
             var rb=child.gameObject.AddComponent<Rigidbody>();
             rb.mass=Mathf.Clamp(child.localScale.sqrMagnitude*.25f,.25f,6);
             rb.linearVelocity=Vector3.up*Random.Range(2f,6f)+(child.position-aim).normalized*2+Random.insideUnitSphere*3;
+            // Keep large fragments clear of the lens.
+            rb.linearVelocity-=hero.right*Mathf.Max(0,Vector3.Dot(rb.linearVelocity,hero.right)-.55f);
             rb.angularVelocity=Random.onUnitSphere*7;
         }
         var flash=new GameObject("Arc").AddComponent<Light>();
@@ -74,14 +88,14 @@ public partial class Yard
         var velocities=new Vector3[sparks.Length];
         for(int i=0;i<sparks.Length;i++)
         {
-            sparks[i]=Piece(null,i%3==0?0xBEFFFF:Brass,0,0,0,.034f,.034f,.36f);
-            velocities[i]=Random.insideUnitSphere*7+Vector3.up*3;
+            sparks[i]=Piece(null,i%3==0?0xBEFFFF:Brass,0,0,0,.052f,.052f,.48f);
+            velocities[i]=Random.insideUnitSphere*5+Vector3.up*3.5f;
         }
         start=Time.time;
         while(Time.time-start<1.38f)
         {
             float t=Time.time-start;
-            flash.intensity=14*Mathf.Exp(-12*t);
+            flash.intensity=12*Mathf.Exp(-7*t);
             eye.position=view+Random.insideUnitSphere*(.26f*Mathf.Exp(-8*t));
             eye.LookAt(focus);
             tool.localRotation=Quaternion.Euler(40*Mathf.Exp(-4*t),0,0);
