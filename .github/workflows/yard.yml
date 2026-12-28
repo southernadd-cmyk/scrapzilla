@@ -1,7 +1,7 @@
 name: Breakers Yard
 on:
   push:
-    branches: [unity/**, fix/yard-rendering, feature/yard-shift, art/shift]
+    branches: [unity/**, fix/yard-rendering, feature/yard-shift, art/shift, fix/accessible-bouts]
   workflow_dispatch:
 permissions:
   contents: read
@@ -67,6 +67,18 @@ jobs:
           gold=sum(r>140 and r>g and g>b*1.45 for r,g,b in scene.crop((180,65,300,150)).getdata())
           print('Scene colours',shades,'robot paint pixels',gold)
           assert shades>150
+          def hpbar(n):
+              return Image.open(n+'.png').convert('RGB').crop((25,40,293,50)).tobytes()
+          assert hpbar('start')==hpbar('fight'), 'Damage during scan'
+          assert hpbar('counter')==hpbar('fight'), 'Counter failed'
+          def rival(n):
+              return Image.open(n+'.png').convert('RGB').crop((655,40,930,50)).tobytes()
+          assert rival('start')==rival('fight')
+          assert rival('counter')!=rival('fight')
+          assert rival('next')!=rival('counter'), 'No exchange after Enter'
+          assert rival('manual-start')==rival('start')
+          assert rival('manual-counter')==rival('counter')
+          assert hpbar('manual-counter')==hpbar('start')
           from PIL import ImageChops, ImageStat
           def shot(name):
               return Image.open(name+'.png').convert('RGB').resize((480,300))

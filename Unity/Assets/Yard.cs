@@ -10,7 +10,7 @@ public partial class Yard : MonoBehaviour
     int[] ours, theirs;
     int hp, enemyHp, cursor, page, target=-1;
     bool fight, choosing, scan=true;
-    float next, hit, strike, guard, swing;
+    float next, hit, swing;
     string note="Salvage stronger parts, then beat Compactor to win the cup.";
     Vector3 home=new Vector3(0,0,-24);
     void Start()
@@ -22,6 +22,9 @@ public partial class Yard : MonoBehaviour
         Roster.Names[3]="Excavator";
         Roster.Names[8]="Spider legs";
         Roster.Names[7]="Roll cage";
+        scan=PlayerPrefs.GetInt("autoScan",1)==1;
+        pace=PlayerPrefs.GetInt("scanPace",0);
+        voice=PlayerPrefs.GetInt("readMoves",1)==1;
         LoadParts();
         BuildYard();
         // Put the first upgrade of each class within a short drive of spawn.
@@ -47,7 +50,7 @@ public partial class Yard : MonoBehaviour
         hero=Assemble(ours,false);
         foe=Assemble(theirs,true);
         hero.position=home;
-        next=Time.time+1.3f;
+        next=Time.time+Delay;
         foe.position=new Vector3(0,0,28);hero.rotation=Quaternion.identity;
         foe.rotation=Quaternion.Euler(0,180,0);
         hp=Roster.Hull(ours);
@@ -88,30 +91,49 @@ public partial class Yard : MonoBehaviour
     string Label(int id)=>id<0?"Spare":Roster.Names[id%10]+" #"+id;
     string[] Choices()
     {
+        if(settings)return new[]{scan?"Use 2 switches":"Use 1 switch","Scan "+Delay+"s",voice?"Speech off":"Speech on","Free drive","Back"};
         if(briefing)return new[]{"Start bout","Back to bay"};
         if(routes)return new[]{lanes[0],lanes[1],lanes[2],"Back"};
-        if(bay)return new[]{"Salvage run","Enter cup","Rotate 45°","Free drive"};
+        if(bay)return new[]{"Salvage run","Enter cup","Rotate 45°","Controls"};
         if(ready)return new[]{"Smash wreck","Leave"};
         if(choosing)return data.rival.Skip(page*3).Take(3).Select(Label)
             .Concat(data.rival.Count>3?new[]{"More"}:new string[0]).ToArray();
-        if(fight)return new[]{charge>=3?"OVERDRIVE":"Strike","Guard","Dash in"};
-        return new[]{"Routes","Garage","Auto scan "+(scan?"off":"on")};
+        if(fight)return Moves().Select(m=>m.name).ToArray();
+        return new[]{"Routes","Garage","Controls"};
     }
     void Choose(int n)
     {
-        if(smashing)return;
-        next=Time.time+1;
+        if(smashing||resolving)return;
+        spoken="";
+#if UNITY_WEBGL && !UNITY_EDITOR
+        if(voice)SayMove("");
+#endif
+        if(settings)
+        {
+            if(n==0)scan=!scan;
+            if(n==1)pace=(pace+1)%5;
+            if(n==2)voice=!voice;
+            if(n==3){bay=false;note="Use Routes for assisted travel";}
+            if(n>=3)settings=false;
+            PlayerPrefs.SetInt("autoScan",scan?1:0);
+            PlayerPrefs.SetInt("scanPace",pace);
+            PlayerPrefs.SetInt("readMoves",voice?1:0);
+            PlayerPrefs.Save();
+            cursor=0;next=Time.time+Delay;return;
+        }
+        next=Time.time+Delay;
         cursor=0;
         if(briefing)
         {
             briefing=false;turn=0;
             if(n==0)
             {
-                hero.position=new Vector3(0,0,23);
+                hero.position=new Vector3(0,0,24);
+                hero.rotation=Quaternion.identity;
                 foe.rotation=Quaternion.Euler(0,180,0);
-                bay=false;target=-1;fight=true;charge=0;
-                strike=Time.time+3;hit=guard=0;
-                note="Guard just before impact to charge Overdrive";
+                bay=false;target=-1;fight=true;charge=1;
+                round=0;spent=recovering=false;
+                note="Choose when ready. Safe moves prevent damage.";
             } 
             return;
         }
@@ -129,7 +151,7 @@ public partial class Yard : MonoBehaviour
             if(n==0)routes=true;
             if(n==1){briefing=true;foe.rotation=Quaternion.identity;}
             if(n==2)turn+=45;
-            if(n==3){bay=false;note="Drive with WASD or choose Routes";}
+            if(n==3)settings=true;
             return;
         }
         if(ready)
@@ -151,56 +173,11 @@ public partial class Yard : MonoBehaviour
         }
         if(!fight)
         {
-            if(n==2){scan=!scan;return;}
+            if(n==2){bay=settings=true;target=-1;return;}
             target=-1;bay=true;routes=n==0;
             return;
         }
-        if(n==1){guard=Time.time+1.3f;note="Guard up";return;}
-        if(n==2){hero.position=Vector3.MoveTowards(hero.position,foe.position,Mathf.Max(0,Distance()-3.12f));return;}
-        if(Time.time<hit)return;
-        if(Distance()>3.6f){note="Too far away. Dash in.";return;}
-        hit=Time.time+.85f;
-        bool heavy=charge>=3;
-        enemyHp=Mathf.Max(0,enemyHp-Roster.Damage(ours)*(heavy?3:1));
-        charge=heavy?0:charge+1;
-        kick=Time.time+(heavy ? .38f:.16f);
-        foe.position+=foe.forward*-.35f;
-        note=heavy?"Overdrive smash!":"Direct hit!";
-        if(enemyHp<=0)
-        {
-            data.wins++;
-            fight=false;
-            cursor=0;
-            choosing=data.rival.Count>0;
-            if(!choosing)bay=true;
-            note=choosing?"Victory! Choose one part.":"Victory! Only spare parts left.";
-            if(!choosing)ResetBots();
-        }
-    }
-    float Distance()=>Vector3.Distance(hero.position,foe.position);
-    void Battle()
-    {
-        hero.LookAt(foe);
-        foe.LookAt(hero);
-        if(Distance()>3.15f)
-            foe.position=Vector3.MoveTowards(foe.position,hero.position,Roster.Speed(theirs)*Time.deltaTime);
-        if(Time.time>=strike && Distance()<3.35f)
-        {
-            swing=Time.time+.45f;
-            kick=Time.time+.2f;
-            strike=Time.time+2.7f;
-            bool blocked=Time.time<guard;
-            if(blocked)charge=3;
-            hp-=blocked?2:Roster.Damage(theirs)+Mathf.Min(3,data.wins)*2;
-            note=blocked?"Blocked":"Claw hit!";
-            if(hp<=0)
-            {
-                data.losses++;bay=true;
-                int id=data.Pick();
-                note=data.Claim(false,id)?"Compactor took "+Label(id):"Defeat. Spares are safe.";
-                ResetBots();
-            }
-        }
+        StartCoroutine(Exchange(Moves()[n]));
     }
     void BreakWreck()
     {
@@ -232,7 +209,7 @@ public partial class Yard : MonoBehaviour
             if(dir.magnitude<2.7f)
             {
                 if(dir.sqrMagnitude>.01f)hero.forward=dir.normalized;
-                ready=true;cursor=0;next=Time.time+1;
+                ready=true;cursor=0;next=Time.time+Delay;
                 note=Roster.Names[target%9]+" inside. Break it open?";
                 return;
             }
@@ -247,14 +224,17 @@ public partial class Yard : MonoBehaviour
     }
     void Update()
     {
-        if(smashing)return;
+        if(smashing||resolving)return;
         int count=Choices().Length;
-        if(Input.GetKeyDown(KeyCode.Space))scan=false;
-        if(Input.GetKeyDown(KeyCode.Space)||(scan&&Time.time>=next))
-        {cursor=(cursor+1)%count;next=Time.time+.8f;}
-        if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Choose(cursor);
-        if(fight)Battle();
-        else if(!choosing&&!bay&&!ready)Explore();
+        if(cursor>=count)cursor=0;
+        bool step=Input.GetKeyDown(KeyCode.Space);
+        bool select=Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter);
+        if(select){Choose(cursor);return;}
+        if(step||(scan&&!Reading()&&Time.time>=next))
+        {cursor=(cursor+1)%count;next=Time.time+Delay;}
+        if(Reading())next=Time.time+Delay;
+        if(!fight&&!choosing&&!bay&&!ready)Explore();
+        SpeakChoice();
         hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
         foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
         Motion();
