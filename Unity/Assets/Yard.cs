@@ -104,7 +104,14 @@ public partial class Yard : MonoBehaviour
         if(briefing)
         {
             briefing=false;turn=0;
-            if(n==0){hero.position=new Vector3(0,0,20);foe.rotation=Quaternion.Euler(0,180,0);bay=false;target=30;note="Heading to the ring";} 
+            if(n==0)
+            {
+                hero.position=new Vector3(0,0,23);
+                foe.rotation=Quaternion.Euler(0,180,0);
+                bay=false;target=-1;fight=true;charge=0;
+                strike=Time.time+3;hit=guard=0;
+                note="Guard just before impact to charge Overdrive";
+            } 
             return;
         }
         if(routes)
@@ -225,32 +232,20 @@ public partial class Yard : MonoBehaviour
         }
         if(target>=0)
         {
-            var goal=target==30?new Vector3(0,0,23):junk[target].position;
+            var goal=junk[target].position;
             dir=goal-hero.position;
-            if(dir.magnitude<(target==30 ? .4f : 2.7f))
+            if(dir.magnitude<2.7f)
             {
-                if(target==30)
-                {
-                    fight=true;charge=0;
-                    strike=Time.time+3;
-                    hit=guard=0;
-                    note="Fight! Guard before the claw lands.";
-                    cursor=0;
-                }
-                else
-                {
-                    ready=true;cursor=0;next=Time.time+1;
-                    note=Roster.Names[target%9]+" inside. Break it open?";
-                    return;;
-                }
-                target=-1;
+                ready=true;cursor=0;next=Time.time+1;
+                note=Roster.Names[target%9]+" inside. Break it open?";
                 return;
             }
         }
         if(dir.sqrMagnitude>0)
         {
             hero.forward=dir.normalized;
-            var pos=hero.position+dir.normalized*Roster.Speed(ours)*Time.deltaTime;
+            float travel=Roster.Speed(ours)*Time.deltaTime;
+            var pos=hero.position+dir.normalized*(target>=0?Mathf.Min(dir.magnitude,travel):travel);
             hero.position=new Vector3(Mathf.Clamp(pos.x,-31,31),0,Mathf.Clamp(pos.z,-31,31));
         }
     }
