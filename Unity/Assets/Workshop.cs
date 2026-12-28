@@ -77,7 +77,8 @@ public partial class Yard
         sun.type=LightType.Directional;
         sun.transform.eulerAngles=new Vector3(58,-36,0);
         sun.shadows=LightShadows.Soft;
-        Piece(null,0x514944,0,-.25f,0,70,.5f,70);
+        Depot();
+        sun.color=new Color(1,.84f,.65f);sun.intensity=1.35f;
         RenderSettings.fog=true;
         RenderSettings.fogMode=FogMode.Linear;
         RenderSettings.fogStartDistance=12;
@@ -132,6 +133,7 @@ public partial class Yard
             if(i%3==0)Piece(p,0xABC0BB,0,2,.4f,1.52f,.28f,1.52f,true);
             if(i%3==1)foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
                 Piece(p,Iron,x,.42f,z*.83f,.92f,.34f,.92f,true).localEulerAngles=new Vector3(90,0,0);
+            Dress(p,i%3);
             for(int j=-1;j<=1;j++)Piece(p,Yellow,j*.48f,.74f,.92f,.24f,.3f,.08f);
         }
         Piece(null,Iron,0,.03f,26,15,.06f,12);
