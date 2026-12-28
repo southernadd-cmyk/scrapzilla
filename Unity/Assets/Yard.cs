@@ -11,13 +11,25 @@ public partial class Yard : MonoBehaviour
     int hp, enemyHp, cursor, page, target=-1;
     bool fight, choosing, scan=true;
     float next, hit, strike, guard, swing;
-    string note="Break wrecks for parts or enter the north ring.";
+    string note="Salvage stronger parts, then beat Compactor to win the cup.";
     Vector3 home=new Vector3(0,0,-24);
     void Start()
     {
         data=PlayerPrefs.HasKey(Key)?JsonUtility.FromJson<Roster>(PlayerPrefs.GetString(Key)):new Roster();
+        Roster.Names[0]="Hydraulic claw";
+        Roster.Names[1]="Truck grille";
+        Roster.Names[2]="Six wheels";
+        Roster.Names[3]="Excavator";
+        Roster.Names[8]="Spider legs";
+        Roster.Names[7]="Roll cage";
         LoadParts();
         BuildYard();
+        // Put the first upgrade of each class within a short drive of spawn.
+        for(int k=0;k<3;k++)
+        {
+            if(junk[6+k])junk[6+k].position=new Vector3((k-1)*9,0,-14);
+            if(junk[9+k])junk[9+k].position=new Vector3(8+k*9,0,-7);
+        }
         ResetBots();
         Follow();
     }
@@ -50,11 +62,11 @@ public partial class Yard : MonoBehaviour
     float kick,turn;
     string[] lanes={"Tool shed","Body shop","Tyre dump"};
     int Nearest(int slot)=>Enumerable.Range(0,30).Where(i=>junk[i]!=null && i%3==slot)
-        .OrderBy(i=>Vector3.Distance(hero.position,junk[i].position)).DefaultIfEmpty(-1).First();
+        .OrderByDescending(i=>Roster.Power(i%9)>Roster.Power(ours[slot])).ThenBy(i=>Vector3.Distance(hero.position,junk[i].position)).DefaultIfEmpty(-1).First();
     string Offer(int slot)
     {
         int i=Nearest(slot);
-        return i<0?"Cleared":Roster.Names[i%9]+"  •  "+Roster.Power(i%9);
+        return i<0?"Cleared":Roster.Names[i%9]+"    "+Roster.Power(i%9)+(Roster.Power(i%9)>Roster.Power(ours[slot])?"  UP":"");
     }
     void Follow()
     {
@@ -62,14 +74,15 @@ public partial class Yard : MonoBehaviour
         if(bay || briefing)
         {
             Transform actor=briefing?foe:hero;
-            if(!briefing)hero.rotation=Quaternion.identity;
+            if(!briefing){hero.rotation=Quaternion.identity;hero.position=home;}
+            else foe.rotation=Quaternion.Euler(0,180,0);
             var centre=actor.position+Vector3.up*1.45f;
-            eye.position=centre+Quaternion.Euler(0,turn+24,0)*new Vector3(0,1.75f,6.8f);
+            eye.position=centre+Quaternion.Euler(0,briefing?204:turn+24,0)*new Vector3(0,2.05f,7.85f);
             eye.LookAt(centre);
             eye.position+=eye.right*1.36f;
             return;
         }
-        eye.position=focus+(fight||choosing?new Vector3(7,4,-3):new Vector3(0,7,-9))+Random.insideUnitSphere*Mathf.Max(0,kick-Time.time);
+        eye.position=focus+(fight||choosing?new Vector3(8.9f,4.5f,0):new Vector3(0,7,-9))+Random.insideUnitSphere*Mathf.Max(0,kick-Time.time);
         eye.LookAt(focus+Vector3.up);
     }
     string Label(int id)=>id<0?"Spare":Roster.Names[id%10]+" #"+id;
@@ -91,7 +104,7 @@ public partial class Yard : MonoBehaviour
         if(briefing)
         {
             briefing=false;turn=0;
-            if(n==0){foe.rotation=Quaternion.Euler(0,180,0);bay=false;target=30;note="Heading to the ring";} 
+            if(n==0){hero.position=new Vector3(0,0,20);foe.rotation=Quaternion.Euler(0,180,0);bay=false;target=30;note="Heading to the ring";} 
             return;
         }
         if(routes)
@@ -124,7 +137,7 @@ public partial class Yard : MonoBehaviour
             if(index>=data.rival.Count){page=(page+1)%((data.rival.Count+2)/3);cursor=0;return;}
             int part=data.rival[index];
             data.Claim(true,part);
-            note="Claimed "+Label(part);bay=true;
+            note="Cup won! Claimed "+Label(part);bay=true;
             ResetBots();
             return;
         }
@@ -135,7 +148,7 @@ public partial class Yard : MonoBehaviour
             return;
         }
         if(n==1){guard=Time.time+1.3f;note="Guard up";return;}
-        if(n==2){hero.position=Vector3.MoveTowards(hero.position,foe.position,Mathf.Max(0,Distance()-2.4f));return;}
+        if(n==2){hero.position=Vector3.MoveTowards(hero.position,foe.position,Mathf.Max(0,Distance()-3.12f));return;}
         if(Time.time<hit)return;
         if(Distance()>3.6f){note="Too far away. Dash in.";return;}
         hit=Time.time+.85f;
@@ -143,7 +156,7 @@ public partial class Yard : MonoBehaviour
         enemyHp=Mathf.Max(0,enemyHp-Roster.Damage(ours)*(heavy?3:1));
         charge=heavy?0:charge+1;
         kick=Time.time+(heavy ? .38f:.16f);
-        foe.position+=foe.forward*-.55f;
+        foe.position+=foe.forward*-.35f;
         note=heavy?"Overdrive smash!":"Direct hit!";
         if(enemyHp<=0)
         {
@@ -161,9 +174,9 @@ public partial class Yard : MonoBehaviour
     {
         hero.LookAt(foe);
         foe.LookAt(hero);
-        if(Distance()>2.6f)
+        if(Distance()>3.15f)
             foe.position=Vector3.MoveTowards(foe.position,hero.position,Roster.Speed(theirs)*Time.deltaTime);
-        if(Time.time>=strike && Distance()<3.2f)
+        if(Time.time>=strike && Distance()<3.35f)
         {
             swing=Time.time+.45f;
             kick=Time.time+.2f;
@@ -250,7 +263,7 @@ public partial class Yard : MonoBehaviour
         if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Choose(cursor);
         if(fight)Battle();
         else if(!choosing&&!bay&&!ready)Explore();
-        hero.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((hit-Time.time)*2)*130);
+        hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
         foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
         Follow();
     }
