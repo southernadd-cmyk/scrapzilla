@@ -1,0 +1,28 @@
+name: Check live PR 3
+on: push
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL 'https://southernadd-cmyk.github.io/scrapzilla/playtest/?check=47ec416' | grep 'WebGL.wasm?v=47ec416'
+          npm install --prefix Tests --no-save playwright-core@1.52.0
+          sed -i 's@http://127.0.0.1:8123/@https://southernadd-cmyk.github.io/scrapzilla/playtest/?check=47ec416@' Tests/render.cjs
+          node Tests/render.cjs garage
+          python3 -m pip install Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageChops, ImageStat
+          def frame(n): return Image.open(n+'.png').convert('RGB').resize((480,300))
+          for a,b in [('garage','routes'),('routes','wreck'),('wreck','reward'),('reward','rival'),('rival','fight')]:
+              delta=sum(ImageStat.Stat(ImageChops.difference(frame(a),frame(b))).mean)
+              print(a,b,delta)
+              assert delta>2
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-playtest
+          path: '*.png'
