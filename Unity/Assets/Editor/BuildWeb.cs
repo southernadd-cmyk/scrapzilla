@@ -19,6 +19,9 @@ public static class BuildWeb
             AssetDatabase.CreateAsset(mat, "Assets/Steel.mat");
         }
         yard.steel = mat;
+        yard.boxMesh = Resources.GetBuiltinResource<Mesh>("Cube.fbx");
+        yard.wheelMesh = Resources.GetBuiltinResource<Mesh>("Cylinder.fbx");
+        if (!yard.boxMesh || !yard.wheelMesh) throw new System.Exception("Missing yard meshes");
         EditorUtility.SetDirty(yard);
         if (!EditorSceneManager.SaveScene(scene, Path)) throw new System.Exception("Scene save failed");
     }
