@@ -9,7 +9,7 @@ public partial class Yard : MonoBehaviour
     Transform[] junk=new Transform[30];
     int[] ours, theirs;
     int hp, enemyHp, cursor, page, target=-1;
-    bool fight, choosing, scan;
+    bool fight, choosing, scan=true;
     float next, hit, strike, guard, swing;
     string note="Break wrecks for parts or enter the north ring.";
     Vector3 home=new Vector3(0,0,-24);
@@ -34,6 +34,7 @@ public partial class Yard : MonoBehaviour
         hero=Bot(ours,false);
         foe=Bot(theirs,true);
         hero.position=home;
+        next=Time.time+1.3f;
         foe.position=new Vector3(0,0,28);
         foe.rotation=Quaternion.Euler(0,180,0);
         hp=Roster.Hull(ours);
@@ -122,13 +123,15 @@ public partial class Yard : MonoBehaviour
     }
     void Explore()
     {
-        var dir=new Vector3(Input.GetAxisRaw("Horizontal"),0,Input.GetAxisRaw("Vertical"));
+        int Axis(KeyCode a, KeyCode b) => Input.GetKey(a)||Input.GetKey(b)?1:0;
+        var dir=new Vector3(Axis(KeyCode.RightArrow,KeyCode.D)-Axis(KeyCode.LeftArrow,KeyCode.A),
+            0,Axis(KeyCode.UpArrow,KeyCode.W)-Axis(KeyCode.DownArrow,KeyCode.S));
         if(dir.sqrMagnitude>0)target=-1;
         if(target>=0)
         {
             var goal=target==30?new Vector3(0,0,23):junk[target].position;
             dir=goal-hero.position;
-            if(dir.magnitude<(target==30?.4f:2.7f))
+            if(dir.magnitude<(target==30 ? .4f : 2.7f))
             {
                 if(target==30)
                 {
@@ -168,6 +171,7 @@ public partial class Yard : MonoBehaviour
     void Update()
     {
         int count=Choices().Length;
+        if(Input.GetKeyDown(KeyCode.Space))scan=false;
         if(Input.GetKeyDown(KeyCode.Space)||(scan&&Time.time>=next))
         {cursor=(cursor+1)%count;next=Time.time+.8f;}
         if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter))Choose(cursor);
