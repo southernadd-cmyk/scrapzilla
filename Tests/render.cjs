@@ -24,7 +24,13 @@ const {chromium}=require('playwright-core');
  await page.waitForTimeout(3900);
  await canvas.screenshot({path:'reward.png'});
  await choose(.38,'rival',900);
- await choose(.23,'fight',12000);
+ await choose(.23,'start',1500);
+ await page.waitForTimeout(12000);
+ await canvas.screenshot({path:'fight.png'});
+ await choose(.62,'counter',3500);
+ await page.keyboard.press('Enter',{delay:300});
+ await page.waitForTimeout(3500);
+ await canvas.screenshot({path:'next.png'});
  if(faults)throw Error('Unity runtime exceptions '+faults);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
