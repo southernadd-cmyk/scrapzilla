@@ -1,0 +1,37 @@
+name: Publish tested Yard build
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-yard.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 52275437851
+          artifact-ids: '18064743241'
+          path: ${{ runner.temp }}/yard
+      - name: Stage verified WebGL files only
+        run: |
+          set -eu
+          player=$(find "$RUNNER_TEMP/yard" -name index.html -type f -print -quit)
+          test -n "$player"
+          dir=$(dirname "$player")
+          test -n "$(find "$dir/Build" -name '*.wasm' -size +0c -print -quit)"
+          test -n "$(find "$dir/Build" -name '*.data' -size +0c -print -quit)"
+          test -n "$(find "$dir/Build" -name '*.loader.js' -print -quit)"
+          test ! -e playtest
+          mkdir playtest
+          cp -R "$dir"/. playtest/
+          du -sh playtest
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f playtest
+          git commit -m "Publish Breaker's Yard WebGL test player from PR 1"
+          git push origin HEAD:main
