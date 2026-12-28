@@ -74,10 +74,10 @@ public partial class Yard : MonoBehaviour
         if(bay || briefing)
         {
             Transform actor=briefing?foe:hero;
-            if(!briefing){hero.rotation=Quaternion.identity;hero.position=home;}
+            if(!briefing){hero.rotation=Quaternion.identity;hero.position=home+Vector3.up*.23f;}
             else foe.rotation=Quaternion.Euler(0,180,0);
-            var centre=actor.position+Vector3.up*1.45f;
-            eye.position=centre+Quaternion.Euler(0,briefing?204:turn+24,0)*new Vector3(0,2.05f,7.85f);
+            var centre=actor.position+Vector3.up*1.42f;
+            eye.position=centre+Quaternion.Euler(0,briefing?204:turn+24,0)*new Vector3(0,1.48f,7.3f);
             eye.LookAt(centre);
             eye.position+=eye.right*1.36f;
             return;
@@ -99,6 +99,7 @@ public partial class Yard : MonoBehaviour
     }
     void Choose(int n)
     {
+        if(smashing)return;
         next=Time.time+1;
         cursor=0;
         if(briefing)
@@ -135,7 +136,7 @@ public partial class Yard : MonoBehaviour
         {
             ready=false;
             if(n==1){target=-1;bay=routes=true;return;}
-            BreakWreck();
+            StartCoroutine(SmashSequence());
             return;
         }
         if(choosing)
@@ -204,13 +205,7 @@ public partial class Yard : MonoBehaviour
     void BreakWreck()
     {
         var p=junk[target];
-                    foreach(Transform child in p)
-                    {
-                        var body=child.gameObject.AddComponent<Rigidbody>();
-                        body.linearVelocity=new Vector3(Random.Range(-4f,4f),6,Random.Range(-3f,3f));
-                        body.angularVelocity=Random.onUnitSphere*7;
-                    }
-                    Destroy(p.gameObject,1);
+                    Destroy(p.gameObject);
                     junk[target]=null;
                     home=new Vector3(0,0,-24);
                     int item=data.Smash(target);
@@ -236,6 +231,7 @@ public partial class Yard : MonoBehaviour
             dir=goal-hero.position;
             if(dir.magnitude<2.7f)
             {
+                if(dir.sqrMagnitude>.01f)hero.forward=dir.normalized;
                 ready=true;cursor=0;next=Time.time+1;
                 note=Roster.Names[target%9]+" inside. Break it open?";
                 return;
@@ -251,6 +247,7 @@ public partial class Yard : MonoBehaviour
     }
     void Update()
     {
+        if(smashing)return;
         int count=Choices().Length;
         if(Input.GetKeyDown(KeyCode.Space))scan=false;
         if(Input.GetKeyDown(KeyCode.Space)||(scan&&Time.time>=next))
@@ -260,6 +257,7 @@ public partial class Yard : MonoBehaviour
         else if(!choosing&&!bay&&!ready)Explore();
         hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
         foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
+        Motion();
         Follow();
     }
 }

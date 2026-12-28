@@ -1,7 +1,7 @@
 name: Breakers Yard
 on:
   push:
-    branches: [unity/**, fix/yard-rendering, feature/yard-shift]
+    branches: [unity/**, fix/yard-rendering, feature/yard-shift, art/shift]
   workflow_dispatch:
 permissions:
   contents: read
@@ -70,7 +70,7 @@ jobs:
           from PIL import ImageChops, ImageStat
           def shot(name):
               return Image.open(name+'.png').convert('RGB').resize((480,300))
-          for a,b in [('routes','wreck'),('reward','rival'),('rival','fight')]:
+          for a,b in [('routes','wreck'),('wreck','impact'),('impact','reward'),('reward','rival'),('rival','fight')]:
               delta=sum(ImageStat.Stat(ImageChops.difference(shot(a),shot(b))).mean)
               print(a,b,delta)
               assert delta>5
