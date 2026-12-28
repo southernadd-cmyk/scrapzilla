@@ -1,0 +1,33 @@
+name: Live yard check
+on: push
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    env:
+      PLAYER: playtest
+      LABEL: live
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check rendered yard
+        run: |
+          npm install --prefix Tests --no-save playwright-core@1.52.0
+          python3 -m pip install Pillow
+          sed -i 's@http://127.0.0.1:8123/@https://southernadd-cmyk.github.io/scrapzilla/playtest/@' Tests/render.cjs
+          node Tests/render.cjs "$LABEL"
+          python3 - <<'PY'
+          import os
+          from PIL import Image
+          im=Image.open(os.environ['LABEL']+'.png').convert('RGB').resize((480,300))
+          scene=im.crop((0,65,480,215))
+          shades=len(set(scene.getdata()))
+          gold=sum(r>140 and r>g and g>b*1.45 for r,g,b in scene.crop((180,65,300,150)).getdata())
+          print('Scene colours',shades,'robot paint pixels',gold)
+          assert shades>15 and gold>15
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ env.LABEL }}-canvas
+          path: '*.png'
