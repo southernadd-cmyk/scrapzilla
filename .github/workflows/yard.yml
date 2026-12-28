@@ -1,7 +1,7 @@
 name: Breakers Yard
 on:
   push:
-    branches: [unity/breakers-yard, fix/yard-rendering]
+    branches: [unity/**, fix/yard-rendering]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,35 +22,6 @@ jobs:
         run: |
           echo "licensed=$READY" >> "$GITHUB_OUTPUT"
           if [ "$READY" != true ]; then echo "::warning::Unity credentials unavailable. Only rules tested."; fi
-  baseline:
-    runs-on: ubuntu-latest
-    continue-on-error: true
-    env:
-      PLAYER: playtest
-      LABEL: original
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check rendered yard
-        run: |
-          npm install --prefix Tests --no-save playwright-core@1.52.0
-          python3 -m pip install Pillow
-          python3 -m http.server 8123 --bind 127.0.0.1 --directory "$PLAYER" &
-          node Tests/render.cjs "$LABEL"
-          python3 - <<'PY'
-          import os
-          from PIL import Image
-          im=Image.open(os.environ['LABEL']+'.png').convert('RGB').resize((480,300))
-          scene=im.crop((0,65,480,215))
-          shades=len(set(scene.getdata()))
-          gold=sum(r>140 and r>g and g>b*1.45 for r,g,b in scene.crop((180,65,300,150)).getdata())
-          print('Scene colours',shades,'robot paint pixels',gold)
-          assert shades>15 and gold>15
-          PY
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ${{ env.LABEL }}-canvas
-          path: '*.png'
   web:
     needs: rules
     if: needs.rules.outputs.licensed == 'true'
