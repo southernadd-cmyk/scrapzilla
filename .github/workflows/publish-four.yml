@@ -1,0 +1,30 @@
+name: Publish Yard 4
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-four.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: scrapzilla-yard
+          run-id: 52380974066
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/yard
+      - run: |
+          set -eu
+          root=$(dirname "$(find "$RUNNER_TEMP/yard" -name index.html -print -quit)")
+          for f in wasm data framework.js loader.js; do test -s "$root/Build/WebGL.$f"; done
+          cp -R "$root"/. playtest/
+          sed -i -E 's@(WebGL\.(loader.js|data|framework.js|wasm))"@\1?v=5138ae5"@g' playtest/index.html
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -f playtest
+          git commit -m 'Publish service bay, suspension and wreck destruction'
+          git push origin HEAD:main
