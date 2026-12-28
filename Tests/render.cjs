@@ -5,11 +5,24 @@ const {chromium}=require('playwright-core');
  const page=await browser.newPage({viewport:{width:1280,height:800}});
  page.on('pageerror',e=>console.log(e.message.slice(0,250)));
  page.on('dialog',async d=>{console.log(d.message().slice(0,200));await d.dismiss()});
- page.on('console',m=>{if(/error|exception|failed|missing/i.test(m.text()))console.log(m.text().slice(0,220))});
+ let faults=0;
+ page.on('console',m=>{if(/NullReferenceException|IndexOutOfRangeException|ArgumentException/.test(m.text()))faults++;if(/error|exception|failed|missing/i.test(m.text()))console.log(m.text().slice(0,220))});
  await page.goto('http://127.0.0.1:8123/');
  await page.waitForSelector('#unity-loading-bar',{state:'hidden',timeout:90000});
  await page.waitForTimeout(7000);
  const canvas=page.locator('canvas');
  await canvas.screenshot({path:process.argv[2]+'.png'});
+ const choose=async (x,name,ms)=>{
+   const box=await canvas.boundingBox();
+   await page.mouse.click(box.x+box.width*x,box.y+box.height*.88);
+   await page.waitForTimeout(ms);
+   await canvas.screenshot({path:name+'.png'});
+ };
+ await choose(.14,'routes',850);
+ await choose(.14,'wreck',4500);
+ await choose(.23,'reward',1400);
+ await choose(.38,'rival',900);
+ await choose(.23,'fight',12000);
+ if(faults)throw Error('Unity runtime exceptions '+faults);
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
