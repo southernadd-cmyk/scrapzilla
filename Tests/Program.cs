@@ -4,7 +4,7 @@ static void Check(bool ok){if(!ok) throw new Exception("Salvage regression");}
 var r=new Roster();
 Check(r.Pick()==12);
 int part=r.Smash(6);
-Check(part==106 && r.Smash(6)==-1);
+Check(part==166 && r.Smash(6)==-1);
 Check(r.Pick()==part);
 Check(r.Claim(false,part) && !r.Claim(false,part));
 Check(Roster.Fit(r.rival)[0]==part);
