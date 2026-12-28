@@ -4,11 +4,14 @@ using System.Collections.Generic;
 public partial class Yard
 {
     public Material steel;
+    public Mesh boxMesh, wheelMesh;
     readonly Dictionary<int,Material> paints = new Dictionary<int,Material>();
     const int Iron=0x293038, Rust=0xA44623, Yellow=0xFFB324, Mint=0x58EBCB;
     Transform Piece(Transform parent,int color,float x,float y,float z,float w,float h,float d,bool round=false)
     {
-        var obj=GameObject.CreatePrimitive(round?PrimitiveType.Cylinder:PrimitiveType.Cube);
+        var obj=new GameObject(round?"Drum":"Panel");
+        obj.AddComponent<MeshFilter>().sharedMesh=round?wheelMesh:boxMesh;
+        obj.AddComponent<MeshRenderer>();
         var t=obj.transform;
         t.SetParent(parent,false);
         t.localPosition=new Vector3(x,y,z);
@@ -22,7 +25,6 @@ public partial class Yard
             paints[color]=m;
         }
         obj.GetComponent<Renderer>().sharedMaterial=paints[color];
-        obj.GetComponent<Collider>().enabled=false;
         return t;
     }
 
