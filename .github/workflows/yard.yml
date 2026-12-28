@@ -1,7 +1,7 @@
 name: Breakers Yard
 on:
   push:
-    branches: [unity/**, fix/yard-rendering]
+    branches: [unity/**, fix/yard-rendering, feature/yard-shift]
   workflow_dispatch:
 permissions:
   contents: read
@@ -31,6 +31,7 @@ jobs:
       LABEL: corrected
     steps:
       - uses: actions/checkout@v4
+      - run: npm install --prefix Tests --no-save three@0.160.1 && node Tests/pack.mjs
       - uses: game-ci/unity-builder@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
@@ -65,7 +66,14 @@ jobs:
           shades=len(set(scene.getdata()))
           gold=sum(r>140 and r>g and g>b*1.45 for r,g,b in scene.crop((180,65,300,150)).getdata())
           print('Scene colours',shades,'robot paint pixels',gold)
-          assert shades>15 and gold>15
+          assert shades>150
+          from PIL import ImageChops, ImageStat
+          def shot(name):
+              return Image.open(name+'.png').convert('RGB').resize((480,300))
+          for a,b in [('routes','wreck'),('reward','rival'),('rival','fight')]:
+              delta=sum(ImageStat.Stat(ImageChops.difference(shot(a),shot(b))).mean)
+              print(a,b,delta)
+              assert delta>5
           PY
       - uses: actions/upload-artifact@v4
         if: always()

@@ -77,7 +77,37 @@ public partial class Yard
         sun.type=LightType.Directional;
         sun.transform.eulerAngles=new Vector3(58,-36,0);
         sun.shadows=LightShadows.Soft;
-        Piece(null,0x776453,0,-.25f,0,70,.5f,70);
+        Piece(null,0x514944,0,-.25f,0,70,.5f,70);
+        RenderSettings.fog=true;
+        RenderSettings.fogMode=FogMode.Linear;
+        RenderSettings.fogStartDistance=12;
+        RenderSettings.fogEndDistance=49;
+        RenderSettings.fogColor=new Color32(204,165,118,255);
+        Piece(null,Iron,0,.035f,-24,7,.07f,7);
+        for(int k=-3;k<=3;k++)
+        {
+            Piece(null,0x475259,k,.08f,-24,.955f,.06f,6.8f);
+            Piece(null,Yellow,k,.13f,-21,.54f,.03f,.42f).localEulerAngles=new Vector3(0,25,0);
+        }
+        for(int i=-30;i<=30;i+=6)
+        {
+            float height=7+Mathf.Abs(i%13);
+            Piece(null,0x483F39,i,height/2,-33,5.94f,height,3);
+            for(int n=-2;n<=2;n++)
+                Piece(null,n==1?Yellow:0x796351,i+n,height*.64f,-31.46f,.78f,1.1f,.11f);
+            Piece(null,Iron,i,height,-33,1.2f,8,1.2f,true).localEulerAngles=Vector3.zero;
+            Piece(null,Rust,i,height+2,-33,1.26f,.7f,1.26f,true).localEulerAngles=Vector3.zero;
+        }
+        foreach(int side in new[]{-1,1})
+        {
+            Piece(null,0x233035,side*6,4,-29,.65f,8,.65f);
+            for(int k=0;k<8;k++)Piece(null,Yellow,side*6,k+.3f,-28.64f,.64f,.37f,.08f);
+            Piece(null,Yellow,side*14,6,13,1,12,1);
+            Piece(null,Yellow,side*14,12,13,17,.86f,.92f);
+            Piece(null,Iron,side*8,9,13,.1f,6,.1f);
+            Piece(null,Rust,side*8,6,13,2,.78f,2,true).localEulerAngles=Vector3.zero;
+        }
+        Piece(null,Yellow,0,7.8f,-29,13,.8f,.75f);
         for(int i=-32;i<=32;i+=4)
         {
             Piece(null,Iron,i,2,34,3.95f,4,.4f);
@@ -90,11 +120,18 @@ public partial class Yard
             if((data.cleared&(1<<i))!=0)continue;
             var p=new GameObject("Salvage "+i).transform;
             junk[i]=p;
-            p.position=new Vector3((i%6-2.5f)*10,0,(i/6-2)*10);
+            p.position=new Vector3((i%6-2.5f)*10+Mathf.Sin(i*7)*1.7f,0,(i/6-2)*10+Mathf.Cos(i*4)*1.6f);
+            p.localEulerAngles=new Vector3(0,i*47,0);
             int paint=new[]{Rust,0x478783,0xE2CCA2}[i%3];
             Piece(p,paint,0,.68f,0,3,1.15f,1.8f);
-            if(i%3==2)Piece(p,Iron,0,1.28f,0,2,.15f,1.5f);
+            if(i%3==2)
+            {
+                for(int n=0;n<3;n++)Piece(p,Iron,0,1.5f+n*.44f,0,1.7f,.41f,1.7f,true).localEulerAngles=Vector3.zero;
+            }
             else Piece(p,Iron,.18f,1.48f,0,1.66f,.65f,1.58f);
+            if(i%3==0)Piece(p,0xABC0BB,0,2,.4f,1.52f,.28f,1.52f,true);
+            if(i%3==1)foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
+                Piece(p,Iron,x,.42f,z*.83f,.92f,.34f,.92f,true).localEulerAngles=new Vector3(90,0,0);
             for(int j=-1;j<=1;j++)Piece(p,Yellow,j*.48f,.74f,.92f,.24f,.3f,.08f);
         }
         Piece(null,Iron,0,.03f,26,15,.06f,12);
