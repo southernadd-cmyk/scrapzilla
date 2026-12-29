@@ -99,7 +99,7 @@ public partial class Yard
         if(Time.time>treadClock)
         {
             treadClock=Time.time+.13f;
-            foreach(var bot in new[]{hero,foe})if(bot&&(bot.position-eye.position).sqrMagnitude<500)
+            foreach(var bot in Engines())if(bot&&(bot.position-eye.position).sqrMagnitude<700)
                 Puff(smoke,bot.TransformPoint(new Vector3(.45f,2.15f,-.5f)),new Vector3(-.4f,1.1f,-.1f)+Random.insideUnitSphere*.15f,Random.Range(.25f,.5f),1.2f,SootTone*2.4f,.3f);
         }
     }

@@ -36,10 +36,10 @@ public partial class Yard
         return t;
     }
     // Fallback machine for editor runs without the salvage pack.
-    Transform Bot(int[] kit,bool boss)
+    Transform Bot(string name)
     {
-        var root=new GameObject(boss?"Compactor":"Crusher").transform;
-        int paint=boss?Rust:Yellow;
+        var root=new GameObject(name).transform;
+        int paint=name=="Scrapzilla"?Yellow:Rust;
         Piece(root,paint,0,1,0,1.45f,1.12f,1.1f);
         Piece(root,Iron,0,1.83f,0,.94f,.5f,.7f);
         foreach(int side in new[]{-1,1})foreach(int end in new[]{-1,1})Piece(root,Iron,side*.78f,.42f,end*.52f,.78f,.44f,.78f,true);
@@ -47,6 +47,7 @@ public partial class Yard
         arm.SetParent(root,false);
         arm.localPosition=new Vector3(1,1.22f,.85f);
         Piece(arm,Iron,0,0,.2f,.88f,.67f,.45f);
+        Piece(root,Iron,-1,1.22f,.5f,.4f,.4f,.9f);
         return root;
     }
 }

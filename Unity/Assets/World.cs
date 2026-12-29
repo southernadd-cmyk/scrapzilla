@@ -9,7 +9,6 @@ public partial class Yard
     Shade shade;
     Material concrete, wall, dirty, cracked, sheet, rustplate, plate, beam, yellow, dark, glowWarm, glowRed, frame;
     Material[] cans;
-    static readonly Vector3 HeroMark=new Vector3(-2.1f,0,20.7f), FoeMark=new Vector3(1.45f,0,26.3f);
 
     void BuildYard()
     {
@@ -160,13 +159,13 @@ public partial class Yard
         site.Box(dark,-8.75f,3.7f,20.2f,.34f,.42f,.8f);site.Box(glowRed,-8.57f,3.76f,20.2f,.03f,.07f,.62f,0,.005f);
         // toppled slabs, rebar and drums along the foot
         site.Box(wall,new Vector3(-7.5f,.72f,28.4f),new Vector3(.5f,2.7f,1.9f),Quaternion.Euler(8,24,-58),.06f,.3f);
-        site.Box(cracked,new Vector3(-7.9f,.4f,24.6f),new Vector3(1.5f,.5f,1.1f),Quaternion.Euler(9,-31,14),.06f,.3f);
+        site.Box(cracked,new Vector3(-7.9f,.4f,30f),new Vector3(1.5f,.5f,1.1f),Quaternion.Euler(9,-31,14),.06f,.3f);
         for(int i=0;i<34;i++)
         {
             float s=site.R(.07f,.34f);
-            site.Box(i%3==0?wall:concrete,new Vector3(-8.3f+site.R(0,1)*site.R(0,2.2f),s*.3f,site.R(17,40)),new Vector3(s,s*.7f,s*1.2f),Quaternion.Euler(site.R(0,40),site.R(0,360),site.R(0,40)),.02f,.6f);
+            site.Box(i%3==0?wall:concrete,new Vector3(-8.3f+site.R(0,1)*site.R(0,2.2f),s*.3f,site.R(27,40)),new Vector3(s,s*.7f,s*1.2f),Quaternion.Euler(site.R(0,40),site.R(0,360),site.R(0,40)),.02f,.6f);
         }
-        site.Place("drumA",-7.9f,0,21.8f,40,1.1f);site.Place("drumB",-7.2f,0,22.5f,10,1.1f);
+        site.Place("drumA",-8,0,27.4f,40,1.1f);site.Place("drumB",-7.2f,0,27.9f,10,1.1f);
         site.Place("drumA",new Vector3(-6.6f,.31f,30.6f),Quaternion.Euler(90,0,64),Vector3.one*1.1f);
         TyreStack(-7.6f,31.8f,4);TyreStack(-6.7f,32.4f,2);
     }
@@ -179,20 +178,16 @@ public partial class Yard
     static readonly Quaternion TyreFlat=Quaternion.Euler(90,0,0);
     void ArenaDressing()
     {
+        // the fighting lane: hazard kerbs front and back
         var hz=site.Mark("hazard",new Color(1,.95f,.9f,.85f));
-        foreach(int s in new[]{-1,1})
-        {
-            site.Floor(hz,s*6.2f-.2f,24,12,.5f,90,8,1);
-            site.Floor(hz,-.2f,24+s*6.2f,12,.5f,0,8,1);
-        }
-        site.Floor(site.Mark("st_bay",new Color(1,1,1,.85f)),-.2f,19,6.4f,1.6f,0);
+        foreach(int s in new[]{-1,1})site.Floor(hz,Lane.x,Lane.z+s*1.55f,Step*9,.34f,0,12,1);
+        site.Floor(site.Mark("st_bay",new Color(1,1,1,.7f)),Lane.x,19.6f,6.4f,1.6f,0);
         site.Floor(site.Mark("scorch",Color.white,.1f),.4f,24.2f,6,6,40);
         site.Floor(site.Mark("scorch",Color.white,.1f),-3.4f,27.5f,3.6f,3.6f,140);
         site.Floor(site.Mark("oil",Color.white,.88f),2.7f,21.6f,3,2.6f,20);
         site.Floor(site.Mark("oil",Color.white,.88f),-3.9f,22.9f,2,1.6f,120);
         var skid=site.Mark("skid",new Color(1,1,1,.8f));
         site.Floor(skid,-1.5f,16.6f,1.7f,9,4,1,1,.008f);site.Floor(skid,1.6f,28.4f,1.7f,7,-14,1,1,.008f);site.Floor(skid,3.1f,18.4f,1.7f,8,38,1,1,.008f);
-        for(int i=0;i<5;i++)site.Place("barrier",9.3f+site.R(-.15f,.15f),0,20.6f+i*2.35f,90+site.R(-5,5),1.35f);
         site.Place("barrier",new Vector3(-5.2f,0,31.4f),Quaternion.Euler(0,-14,0),Vector3.one*1.35f);
         site.Place("barrier",new Vector3(-3,.26f,32),Quaternion.Euler(78,12,0),Vector3.one*1.35f);
         site.Place("barrier",3.3f,0,31.8f,9,1.35f);
@@ -342,7 +337,7 @@ public partial class Yard
             }
         }
         Along(new Vector3(-8.15f,0,16.6f),new Vector3(-8.15f,0,40),230,.42f,.85f);
-        Along(new Vector3(10,0,19),new Vector3(10,0,31),70,.35f,.6f);
+        Along(new Vector3(-6,0,27.4f),new Vector3(11,0,27.6f),60,.3f,.5f);
         Along(new Vector3(-20,0,37),new Vector3(26,0,37),150,.7f,.95f);
         Along(new Vector3(32.4f,0,-28),new Vector3(32.4f,0,28),130,.35f,.8f);Along(new Vector3(-32.4f,0,-28),new Vector3(-32.4f,0,28),130,.35f,.8f);
         Along(new Vector3(-13,0,-30.2f),new Vector3(13,0,-30.2f),80,.25f,.6f);
@@ -350,13 +345,17 @@ public partial class Yard
     }
     void Wrecks()
     {
-        for(int i=0;i<30;i++)
+        // leave the ground between the camera and the lane clear
+        for(int i=0;i<30;i++)if(!(i>=19&&i<=22)&&!(i>=25&&i<=28))Wreck(i);
+    }
+    void Wreck(int i)
+    {
         {
-            if((data.cleared&(1<<i))!=0)continue;
             var p=new GameObject("Salvage "+i).transform;
             junk[i]=p;shade.Still(p);
             p.position=new Vector3((i%6-2.5f)*10+Mathf.Sin(i*7)*1.7f,0,(i/6-2)*10+Mathf.Cos(i*4)*1.6f);
-            if(i==27)p.position=new Vector3(12.4f,0,16.6f); // keep the ring's camera side clear
+            if(i>=6&&i<9)p.position=new Vector3((i-7)*9,0,-14); // the three you choose from
+            if(i>=9&&i<12)p.position+=Vector3.right*8;
             p.localEulerAngles=new Vector3(0,i*47,0);
             if(i%3==0)
             {

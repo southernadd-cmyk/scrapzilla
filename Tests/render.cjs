@@ -18,45 +18,58 @@ const fail=m=>{throw Error(m)};
  const state=()=>page.evaluate(()=>window.yardState);
  const until=async(want,what,ms=120000)=>{const end=Date.now()+ms;let s;while(Date.now()<end){s=await state();if(s&&want(s))return s;await page.waitForTimeout(120)}fail('Timed out: '+what+' '+JSON.stringify(s))};
  const shot=async n=>{await page.screenshot({path:path.join(dir,n+'.png'),timeout:90000})};
- const open=async()=>{await page.goto(url+(gpu?process.env.QUERY||'':'?quality=low'));await until(s=>s.mode==='bay','yard opens',240000);await page.waitForFunction(()=>document.getElementById('unity-loading-bar').style.display==='none')};
- const click=async name=>{const s=await until(s=>!s.busy&&s.choices.includes(name),'choice '+name);const i=s.choices.indexOf(name),b=await page.locator('canvas').boundingBox();await page.mouse.move(b.x+b.width*(i+.5)/s.choices.length,b.y+b.height*.88);await page.mouse.down();await page.waitForTimeout(gpu?60:900);await page.mouse.up()};
+ const ready=s=>!s.busy;
+ const open=async()=>{await page.goto(url+(gpu?process.env.QUERY||'':'?quality=low'));await until(s=>s.mode!=='drive'&&!s.busy,'yard opens',240000);await page.waitForFunction(()=>document.getElementById('unity-loading-bar').style.display==='none')};
+ const click=async name=>{const s=await until(s=>!s.busy&&s.choices.includes(name)&&s.spots.length===s.choices.length*2,'choice '+name);const i=s.choices.indexOf(name),b=await page.locator('canvas').boundingBox();
+  // tags move with the camera, so wait until they rest
+  let at=s.spots;for(let n=0;n<40;n++){await page.waitForTimeout(gpu?550:1500);const now=(await state()).spots;const still=now.length===at.length&&now.every((v,k)=>Math.abs(v-at[k])<.004);at=now;if(still)break}
+  await page.mouse.move(b.x+b.width*at[i*2],b.y+b.height*at[i*2+1]);await page.mouse.down();await page.waitForTimeout(gpu?60:900);await page.mouse.up()};
  const key=async code=>{await page.keyboard.down(code);await page.waitForTimeout(gpu?70:700);await page.keyboard.up(code);await page.waitForTimeout(gpu?120:500)};
+ const pick=async name=>{for(let n=0;n<9;n++){const s=await until(ready,'idle');if(s.choices[s.cursor]===name){await key('Enter');return}const was=s.cursor;await key('Space');await until(q=>q.cursor!==was,'space moves')}fail('Never reached '+name)};
  const settle=()=>page.waitForTimeout(gpu?2600:5000);
- await open();await settle();await shot(label);
- await click('Salvage run');await until(s=>s.mode==='routes','routes open');await settle();await shot('routes');
- await click('Tool shed');await page.waitForTimeout(1300);await shot('drive');
- await until(s=>s.mode==='ready','arrive at wreck');await settle();await shot('wreck');
- await click('Smash wreck');await until(s=>s.busy,'smash starts');await page.waitForTimeout(gpu?830:2500);await shot('impact');
- await until(s=>s.mode==='bay'&&!s.busy,'part recovered');await settle();await shot('reward');
- await click('Enter cup');await until(s=>s.mode==='briefing','rival');await settle();await shot('rival');
- await click('Start bout');let s=await until(s=>s.mode==='fight','fight');await settle();await shot('fight');
- const start=s;await page.waitForTimeout(12000);s=await state();
- if(s.hp!==start.hp||s.rival!==start.rival||s.round!==start.round)fail('Something happened while waiting');
- if(s.cursor===start.cursor&&!s.scan)fail('Scan mode lost');
- const {clash,P}=await import('../Design/rules.mjs');
- // Plays one exchange and holds the game to the design's own arithmetic.
- const trade=async(choose,name,forced)=>{
-  const w=await until(s=>s.mode==='fight'&&!s.busy,'ready to choose'),m=forced??(w.heat>=3?3:[2,1,0][w.tell.indexOf(Math.max(...w.tell))]);
-  await choose(['Strike','Brace','Slip','Vent'][m]);await until(s=>s.busy,'exchange starts');await page.waitForTimeout(gpu?520:1500);if(name)await shot(name);
-  const n=await until(s=>!s.busy,'exchange ends'),[smash,rush,low,stop,brace,slip]=w.power;
-  const want=clash({h:w.hp,e:w.rival,arm:w.arm,leg:w.leg,heat:w.heat,up:w.up,last:w.last},m,n.act,{...P,smash,rush,strike:[low,low,stop],brace,slip});
-  if(!w.tell[n.act])fail('The rival did something it never showed');
-  if(n.mode==='bay')return n;
-  if(n.hp!==want.h||n.rival!==want.e||n.arm!==want.arm||n.leg!==want.leg||n.heat!==want.heat||n.up!==want.up)fail('Exchange wrong '+JSON.stringify({w,m,n,want}));
-  if(name&&n.mode==='fight'){await page.waitForTimeout(gpu?900:3000);await shot(name+'-after')}
-  return n};
- let turns=0;do{s=await trade(click,'round'+ ++turns)}while(s.mode==='fight'&&turns<(gpu?30:3));
- if(s.mode==='choosing'){await settle();await shot('prize');if(s.arm===0&&s.choices.some(c=>c.endsWith('#23'))||s.leg===0&&s.choices.some(c=>c.endsWith('#25')))fail('Offered a broken part');await click(s.choices[0]);s=await until(s=>s.mode==='bay','prize fitted')}
- console.log('First bout:',turns,'exchanges, now',s.mode);
- // two switches: Space moves, Enter selects, nothing advances by itself
- await open();await click('Controls');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await click('Back');await until(s=>s.mode==='bay','back');
- s=await state();await page.waitForTimeout(5000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
- const pick=async name=>{for(let n=0;n<8;n++){s=await state();if(s.choices[s.cursor]===name){await key('Enter');return}const was=s.cursor;await key('Space');await until(q=>q.cursor!==was,'space moves')}fail('Never reached '+name)};
- await pick('Enter cup');await until(s=>s.mode==='briefing','briefing by switch');await pick('Start bout');
- await until(s=>s.mode==='fight','fight by switch');s=await trade(pick);
- await shot('switch');
- // slipping blindly should lose, and losing should bring you home
- if(gpu){for(let n=0;n<30&&s.mode==='fight';n++)s=await trade(pick,'',2);await settle();await shot('lost');console.log('Second bout, played badly: now',s.mode);if(s.mode!=='bay'&&s.mode!=='choosing')fail('Bout never ended')}
+ const rules=await import('../Design/yard.mjs');
+ const plain=s=>{const{log,guard,bounce,safe,...r}=s;const sort=o=>Array.isArray(o)?o.map(sort):o&&typeof o==='object'?Object.fromEntries(Object.keys(o).sort().map(k=>[k,sort(o[k])])):o;return JSON.stringify(sort(r))};
+ // Plays one turn and holds the game to the design, robot by robot.
+ let turns=0;const seen=new Set();
+ const go=async(choose,name,wild)=>{
+  const w=await until(s=>s.mode==='fight'&&!s.busy,'ready to choose'),want=rules.options(w.fight,w.kit,w.mk);
+  if(JSON.stringify(want)!==JSON.stringify(w.options.map(o=>({act:o.act,d:o.d,x:o.x}))))fail('Choices differ '+JSON.stringify([w.options,want]));
+  if(new Set(w.choices).size!==w.choices.length)fail('Two choices read the same: '+w.choices);
+  if(w.details.some(d=>/undefined|null|NaN/.test(d)||d.length<4))fail('Bad wording '+w.details);
+  for(let i=0;i<w.spots.length;i++)if(!(w.spots[i]>.02&&w.spots[i]<.98))fail('A choice is off the screen '+JSON.stringify(w.spots));
+  const o=wild?want[want.length-1]:rules.plan(w.fight,w.kit,w.mk,gpu?3:2),i=want.findIndex(q=>q.act===o.act&&q.x===o.x&&q.d===o.d),n=rules.act(w.fight,o,w.kit,w.mk);seen.add(o.act);
+  await choose(w.choices[i]);await until(s=>s.busy,'turn starts');if(name){await page.waitForTimeout(gpu?650:1500);await shot(name)}
+  const over=rules.over(n);turns++;
+  const g=await until(s=>over?s.mode!=='fight':!s.busy,'turn ends');
+  if(!over&&plain(g.fight)!==plain(n))fail('Turn wrong\n'+JSON.stringify(o)+'\nwas  '+plain(w.fight)+'\ngot  '+plain(g.fight)+'\nwant '+plain(n));
+  if(over==='won'&&!['road','champion'].includes(g.mode)||over==='lost'&&g.mode!=='lost')fail('Wrong ending '+over+' '+g.mode);
+  return g};
+ await open();let s=await until(s=>s.mode==='wreck','three wrecks');await settle();await shot(label);
+ const find=s.choices[0];await click(find);await page.waitForTimeout(1300);await shot('drive');
+ s=await until(s=>s.mode==='garage'&&!s.busy,'part recovered');if(s.bag.length!==4||rules.PARTS[s.kit[0]].name!==find)fail('Wreck gave the wrong part '+JSON.stringify(s.kit));await settle();await shot('garage');
+ const was=s.kit[0];await click('Weapon');s=await until(s=>s.kit[0]!==was&&!s.busy,'weapon changes');await page.waitForTimeout(gpu?700:2500);await shot('refit');
+ // the first yard shows its rivals before it starts
+ await until(s=>s.cursor===3,'scan reaches Start yard');await shot('briefing');
+ await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight');await settle();await shot('fight');
+ const start=plain(s.fight);await page.waitForTimeout(8000);s=await state();if(plain(s.fight)!==start)fail('Something happened while waiting');
+ for(let n=1;s.mode==='fight'&&n<=(gpu?40:4);n++)s=await go(click,n<9?'turn'+n:'');
+ console.log('First yard:',turns,'turns, now',s.mode,'|',s.note);
+ // Carry on through the run, changing gear between yards.
+ for(let y=2;gpu&&y<=5;y++){
+  if(s.mode==='lost'){await settle();await shot('lost');await click('Try again')}
+  else if(s.mode==='road'){await settle();await shot('road'+y);await click(y%2?'Left road':'Right road')}else break;
+  s=await until(s=>s.mode==='garage'&&!s.busy,'garage');for(const slot of ['Weapon','Hull','Drive'])if(Math.random()<.6)await click(slot);
+  await settle();await shot('garage'+y);await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'next fight');await settle();await shot('yard'+y);const from=turns;
+  while(s.mode==='fight'&&turns-from<45)s=await go(click,turns-from<4?'yard'+y+'-'+(turns-from+1):'');
+  console.log('Yard',s.yard.n,'by',rules.CREWS[s.yard.crew].name,s.yard.hazards.join('+'),':',turns-from,'turns, now',s.mode,'|',s.note)}
+ // two switches: Space moves, Enter selects, nothing advances by itself. The run is still there after a reload.
+ const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
+ await click('Controls');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('New run');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
+ await page.waitForTimeout(4000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
+ await pick(s.choices[2]);await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
+ // doing nothing but bracing should lose
+ if(gpu){for(let n=0;n<45&&s.mode==='fight';n++)s=await go(pick,'',true);await settle();await shot('beaten');console.log('Only ever bracing: now',s.mode)}
+ console.log('Moves used:',[...seen].join(', '));
  console.log('PASS',JSON.stringify({fps:s.fps,tier:s.tier,faults}));
  if(faults)fail('Runtime faults '+faults);
  }finally{await browser.close()}

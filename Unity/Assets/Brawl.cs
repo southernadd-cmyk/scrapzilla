@@ -66,14 +66,15 @@ public static class Brawl
 
     [Serializable] public class Foe { public int id; public string k; public int x,hp,dir,aim=-1,wait,part; public Foe Copy()=>(Foe)MemberwiseClone(); }
     [Serializable] public class Yard { public int n,crew,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal=""; }
-    public class State
+    [Serializable] public class State
     {
         public int x,hp,max,turn,arm,body,legs,charge,press,slam,oil,wire,belt; public bool pit;
         public List<Foe> foes=new List<Foe>(); public List<string> next; public List<int> loot,got=new List<int>();
         public int made,lost,mates,fell;
-        internal int guard,bounce; internal bool safe;
-        internal List<Beat> log=new List<Beat>();
+        [NonSerialized] internal int guard,bounce; [NonSerialized] internal bool safe;
+        [NonSerialized] internal List<Beat> log=new List<Beat>();
         public Foe On(int at){foreach(var f in foes)if(f.x==at&&f.hp>0)return f;return null;}
+        public Foe Who(int id)=>foes.Find(f=>f.id==id);
         internal State Copy()
         {
             var s=(State)MemberwiseClone();s.foes=foes.Select(f=>f.Copy()).ToList();s.next=new List<string>(next);s.got=new List<int>(got);s.log=new List<Beat>();return s;
