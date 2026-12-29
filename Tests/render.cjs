@@ -14,7 +14,7 @@ const fail=m=>{throw Error(m)};
  let faults=0;
  page.on('pageerror',e=>{faults++;console.log('PAGE',e.message.slice(0,300))});
  page.on('dialog',async d=>{faults++;console.log('DIALOG',d.message().slice(0,300));await d.dismiss()});
- page.on('console',m=>{const t=m.text();if(/NullReference|IndexOutOfRange|ArgumentException|missing:|ERROR: Shader/i.test(t))faults++;if(/error|exception|failed|missing|not supported/i.test(t))console.log(t.slice(0,300))});
+ page.on('console',m=>{const t=m.text();if(/Exception|missing:|ERROR: Shader/i.test(t))faults++;if(/error|exception|failed|missing|not supported/i.test(t))console.log(t.slice(0,300))});
  const state=()=>page.evaluate(()=>window.yardState);
  const until=async(want,what,ms=120000)=>{const end=Date.now()+ms;let s;while(Date.now()<end){s=await state();if(s&&want(s))return s;await page.waitForTimeout(120)}fail('Timed out: '+what+' '+JSON.stringify(s))};
  const shot=async n=>{await page.screenshot({path:path.join(dir,n+'.png'),timeout:90000})};
