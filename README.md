@@ -1,7 +1,17 @@
 # Scrapzilla
 
-[Play the test build](https://southernadd-cmyk.github.io/scrapzilla/) in a WebGL 2 browser.
+[Play it in the browser](https://southernadd-cmyk.github.io/scrapzilla/) (needs WebGL 2).
 
-Choose **Quick fight** to try a duel or **Salvage sites** for the campaign. Space moves the highlight and Enter selects. For automatic scanning, choose One switch in Settings.
+Choose **Salvage run** to win parts from wrecks, or **Enter cup** to fight. Space moves the highlight and Enter selects. For automatic scanning, choose one switch in **Controls**.
 
-Includes modified CC0 models from Quaternius’s Animated Mech Pack and Sci-Fi Essentials Kit. Third-party software licences are included in the page.
+The game steps its picture quality up or down to suit the computer. Add `?quality=low` or `?quality=high` to the address to fix it.
+
+## Layout
+
+- `Unity/`: the game. `Tools/props.mjs` and `Tools/art.py` prepare its scanned models, textures and HUD art.
+- `Tools/parts/`: robot parts, packed for Unity by `Tests/pack.mjs`.
+- `index.html`, `Build/`: the published game, taken from the Breakers Yard workflow.
+
+## Credits
+
+Scanned models, surfaces and sky from [Poly Haven](https://polyhaven.com) (CC0). Robots include modified CC0 models from Quaternius's Animated Mech Pack and Sci-Fi Essentials Kit. Saira Condensed typeface under the SIL Open Font License.

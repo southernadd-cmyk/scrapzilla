@@ -38,7 +38,7 @@ public partial class Yard
         else if(want==Shot.Clash)
         {
             var mid=(hero.position+foe.position)/2;
-            pos=mid+new Vector3(7.1f,.95f,-.5f+lean*.8f);aim=mid+Vector3.up*.92f;fov=39;pace=7;
+            pos=mid+new Vector3(6.7f,.95f,-.5f+lean*.8f);aim=mid+Vector3.up*.92f;fov=39;pace=7;
             lens.focus=7;ap=.0075f;
         }
         else if(want==Shot.Wreck&&target>=0&&junk[target])

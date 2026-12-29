@@ -4,7 +4,7 @@ import {gunzipSync} from 'node:zlib';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>({bytes:Buffer.from(await blob.arrayBuffer())});
-const src=Array.from({length:7},(_,n)=>fs.readFileSync('game-'+n+'.js','utf8')).join('\n');
+const src=Array.from({length:7},(_,n)=>fs.readFileSync('Tools/parts/game-'+n+'.js','utf8')).join('\n');
 const files=new Map([...src.matchAll(/parts\["([^"]+)"\]="([^"]+)"/g)].map(m=>[m[1],m[2]]));
 const plans=JSON.parse(src.slice(src.indexOf('plans={')+6).split('\n}')[0]+'\n}');
 const chunks=[],images=[];

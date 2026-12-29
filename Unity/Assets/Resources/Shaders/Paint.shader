@@ -25,8 +25,8 @@ SubShader {
   half3 rust=tex2D(_Rust,uv*.8).rgb;
   half k=n.r*.55+f.g*.45+(n.b-.5)*.35;
   // edge holds the distance to each hard edge of the plate: paint goes there first
-  half ed=min(IN.edge.x,min(IN.edge.y,IN.edge.z)); half rim=(1-smoothstep(.004,.045,ed+(f.g-.5)*.05+(n.a-.5)*.03))*_Edges;
-  k+=rim*.42;
+  half ed=min(IN.edge.x,min(IN.edge.y,IN.edge.z)); half rim=(1-smoothstep(.003,.032,ed+(f.g-.5)*.05+(n.a-.5)*.03))*_Edges;
+  k+=rim*.36;
   half th=lerp(.98,.5,_Wear);
   half chip=smoothstep(th,th+.05,k), halo=smoothstep(th-.13,th+.02,k);
   half streak=smoothstep(.5,.85,tex2D(_Grime,uv*float2(1.7,.16)).a);

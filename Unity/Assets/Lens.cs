@@ -9,13 +9,13 @@ public class Lens : MonoBehaviour
     public int tier=2;
     public float fps;
     public Light key;
-    int ceiling=3, frames, calm;
+    int ceiling=3, frames, calm, slow;
     float clock=-3;
     bool pinned;
     Material film;
     Camera cam;
     RenderTexture plate, depth;
-    static readonly float[] Scale={.5f,.68f,.85f,1};
+    static readonly float[] Scale={.66f,.74f,.86f,1};
     class Screening : MonoBehaviour
     {
         public Lens lens;
@@ -44,7 +44,7 @@ public class Lens : MonoBehaviour
         QualitySettings.shadows=ShadowQuality.All;
         QualitySettings.shadowCascades=1;
         QualitySettings.shadowDistance=tier>1?46:tier>0?38:30;
-        QualitySettings.shadowResolution=tier>1?ShadowResolution.VeryHigh:tier==1?ShadowResolution.High:ShadowResolution.Medium;
+        QualitySettings.shadowResolution=tier>2?ShadowResolution.VeryHigh:tier>0?ShadowResolution.High:ShadowResolution.Medium;
         QualitySettings.shadowProjection=ShadowProjection.StableFit;
         QualitySettings.anisotropicFiltering=tier>0?AnisotropicFiltering.ForceEnable:AnisotropicFiltering.Disable;
         QualitySettings.pixelLightCount=1;
@@ -68,13 +68,16 @@ public class Lens : MonoBehaviour
         Fit();
         fade=Mathf.MoveTowards(fade,1,Time.deltaTime*2.6f);
         flash=Color.Lerp(flash,Color.black,Time.deltaTime*9);
+        // loading and tab switches are not slowness
+        if(Time.unscaledDeltaTime>.3f&&!pinned)return;
         clock+=Time.unscaledDeltaTime;
         if(clock<0)return;
         frames++;
         if(clock<2)return;
         fps=frames/clock;clock=0;frames=0;
         if(pinned)return;
-        if(fps<28&&tier>0){tier--;ceiling=tier;calm=0;Apply();clock=-1;}
+        slow=fps<25?slow+1:0;
+        if(slow>1&&tier>0){tier--;ceiling=tier;calm=slow=0;Apply();clock=-1;}
         else if(fps>54&&tier<ceiling&&++calm>2){tier++;calm=0;Apply();clock=-1;}
     }
     RenderTexture Take(int w,int h)

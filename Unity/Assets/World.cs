@@ -189,7 +189,7 @@ public partial class Yard
         site.Floor(site.Mark("oil",Color.white,.88f),-3.9f,22.9f,2,1.6f,120);
         var skid=site.Mark("skid",new Color(1,1,1,.8f));
         site.Floor(skid,-1.5f,16.6f,1.7f,9,4,1,1,.008f);site.Floor(skid,1.6f,28.4f,1.7f,7,-14,1,1,.008f);site.Floor(skid,3.1f,18.4f,1.7f,8,38,1,1,.008f);
-        for(int i=0;i<5;i++)site.Place("barrier",6.9f+site.R(-.15f,.15f),0,20.6f+i*2.35f,90+site.R(-5,5),1.35f);
+        for(int i=0;i<5;i++)site.Place("barrier",9.3f+site.R(-.15f,.15f),0,20.6f+i*2.35f,90+site.R(-5,5),1.35f);
         site.Place("barrier",new Vector3(-5.2f,0,31.4f),Quaternion.Euler(0,-14,0),Vector3.one*1.35f);
         site.Place("barrier",new Vector3(-3,.26f,32),Quaternion.Euler(78,12,0),Vector3.one*1.35f);
         site.Place("barrier",3.3f,0,31.8f,9,1.35f);
@@ -339,7 +339,7 @@ public partial class Yard
             }
         }
         Along(new Vector3(-8.15f,0,16.6f),new Vector3(-8.15f,0,40),230,.42f,.85f);
-        Along(new Vector3(7.7f,0,19),new Vector3(7.7f,0,31),70,.35f,.6f);
+        Along(new Vector3(10,0,19),new Vector3(10,0,31),70,.35f,.6f);
         Along(new Vector3(-20,0,37),new Vector3(26,0,37),150,.7f,.95f);
         Along(new Vector3(32.4f,0,-28),new Vector3(32.4f,0,28),130,.35f,.8f);Along(new Vector3(-32.4f,0,-28),new Vector3(-32.4f,0,28),130,.35f,.8f);
         Along(new Vector3(-13,0,-30.2f),new Vector3(13,0,-30.2f),80,.25f,.6f);
@@ -353,6 +353,7 @@ public partial class Yard
             var p=new GameObject("Salvage "+i).transform;
             junk[i]=p;
             p.position=new Vector3((i%6-2.5f)*10+Mathf.Sin(i*7)*1.7f,0,(i/6-2)*10+Mathf.Cos(i*4)*1.6f);
+            if(i==27)p.position=new Vector3(12.4f,0,16.6f); // keep the ring's camera side clear
             p.localEulerAngles=new Vector3(0,i*47,0);
             if(i%3==0)
             {

@@ -6,9 +6,11 @@ const label=process.argv[2]||'yard',url=process.argv[3]||'http://127.0.0.1:8123/
 const fail=m=>{throw Error(m)};
 (async()=>{
  const gpu=!!process.env.GPU;
- const browser=await chromium.launch(gpu?{channel:'chrome',headless:true,args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']}:{executablePath:'/usr/bin/google-chrome',args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+ const browser=await chromium.launch(gpu?{channel:'chrome',headless:true,args:['--mute-audio','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']}:{executablePath:'/usr/bin/google-chrome',args:['--mute-audio','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
  const page=await browser.newPage({viewport:gpu?{width:1600,height:900}:{width:960,height:600}});
+ // Never talk out loud: system speech ignores the browser's own mute.
+ await page.addInitScript(()=>{Object.defineProperty(window,'speechSynthesis',{configurable:true,value:{speaking:false,pending:false,cancel(){},speak(){}}})});
  let faults=0;
  page.on('pageerror',e=>{faults++;console.log('PAGE',e.message.slice(0,300))});
  page.on('dialog',async d=>{faults++;console.log('DIALOG',d.message().slice(0,300));await d.dismiss()});
