@@ -8,7 +8,7 @@ public partial class Yard
     Lens lens;
     Material concrete, wall, dirty, cracked, sheet, rustplate, plate, beam, yellow, dark, glowWarm, glowRed, frame;
     Material[] cans;
-    static readonly Vector3 HeroMark=new Vector3(-1.55f,0,20.9f), FoeMark=new Vector3(1.05f,0,26.4f);
+    static readonly Vector3 HeroMark=new Vector3(-2.1f,0,20.7f), FoeMark=new Vector3(1.45f,0,26.3f);
 
     void BuildYard()
     {
@@ -23,8 +23,8 @@ public partial class Yard
 
         var sun=new GameObject("Low sun").AddComponent<Light>();
         sun.type=LightType.Directional;
-        sun.transform.eulerAngles=new Vector3(25,-104,0);
-        sun.color=new Color(1,.79f,.56f);sun.intensity=3.1f;
+        sun.transform.eulerAngles=new Vector3(27,-79,0);
+        sun.color=new Color(1,.86f,.69f);sun.intensity=2.9f;
         sun.shadows=LightShadows.Soft;sun.shadowStrength=.97f;sun.shadowBias=.035f;sun.shadowNormalBias=.35f;
         lens.key=sun;lens.sun=-sun.transform.forward;
         RenderSettings.sun=sun;
@@ -41,9 +41,9 @@ public partial class Yard
         RenderSettings.customReflectionTexture=Resources.Load<Cubemap>("Sky/freight_spec");
         RenderSettings.reflectionIntensity=.85f;
 
-        concrete=site.Scan("concrete","concrete_wall_008",new Color(.62f,.60f,.57f),.35f,1.3f,.9f,0,1.3f);
-        wall=site.Scan("scarred wall","dirty_concrete",new Color(.86f,.82f,.76f),0,.9f,.9f,0,1.5f);
-        cracked=site.Scan("cracked","cracked_concrete_wall",new Color(.66f,.63f,.58f),.3f,1.2f,.8f,0,1.4f);
+        concrete=site.Scan("concrete","concrete_wall_008",new Color(.45f,.45f,.44f),.35f,1.3f,.9f,0,1.3f);
+        wall=site.Scan("scarred wall","dirty_concrete",new Color(.62f,.61f,.59f),0,.9f,.9f,0,1.5f);
+        cracked=site.Scan("cracked","cracked_concrete_wall",new Color(.44f,.44f,.43f),.3f,1.2f,.8f,0,1.4f);
         dirty=site.Scan("slab","damaged_concrete_floor",new Color(1.5f,1.42f,1.35f),.3f,.5f,1,0,1.2f);
         sheet=site.Scan("sheet","worn_corrugated_iron",new Color(.60f,.62f,.62f),0,1.1f,1,.8f,1.3f);
         rustplate=site.Scan("rust","rusty_metal_sheet",new Color(.62f,.40f,.27f),.2f,.5f,.9f,.5f,1.4f);
@@ -197,14 +197,19 @@ public partial class Yard
         {
             float yaw=Mathf.Atan2(-p.x,24-p.z)*Mathf.Rad2Deg;
             site.Place("flood",p,Quaternion.Euler(0,yaw,0),Vector3.one*1.75f);
-            var l=new GameObject("Flood").AddComponent<Light>();
-            l.type=LightType.Spot;l.spotAngle=72;l.range=19;l.intensity=5.5f;l.color=new Color(1,.72f,.42f);
-            l.transform.position=p+Vector3.up*3;l.transform.LookAt(new Vector3(0,.5f,24));
+            Lamp(lampSpots.Count,p+new Vector3(0,3.1f,-.7f),11,new Color(1,.70f,.40f)*2.6f);
             lampSpots.Add(p+Vector3.up*2.95f+(new Vector3(0,3,24)-p).normalized*.35f);
         }
         site.Place("generator",-6.1f,0,34.2f,35,1.7f);
         site.Place("compressor",9.4f,0,30.6f,20,1.5f);
         CarPile(12.5f,33.4f,3,78);CarPile(-13.6f,34.2f,3,96);CarPile(15.6f,28.6f,2,8);
+    }
+    readonly Vector4[] lampAt=new Vector4[5], lampTone=new Vector4[5];
+    // Slots 0-3 are fixtures; 4 is whatever just blew up.
+    void Lamp(int slot,Vector3 at,float range,Color tone)
+    {
+        lampAt[slot]=new Vector4(at.x,at.y,at.z,1/(range*range));lampTone[slot]=tone;
+        Shader.SetGlobalVectorArray("_LampAt",lampAt);Shader.SetGlobalVectorArray("_LampTone",lampTone);
     }
     readonly List<Vector3> lampSpots=new List<Vector3>();
     Material[] hulks;
@@ -300,8 +305,7 @@ public partial class Yard
         TyreStack(-7.2f,-28.6f,5);TyreStack(-8.2f,-28,3);TyreStack(7.6f,-26.6f,4);
         site.Box(dark,1.2f,.5f,-29.5f,1.7f,.95f,.8f,3,.03f);site.Box(cans[3],1.2f,1.02f,-29.5f,1.76f,.09f,.86f,3,.02f);
         for(int i=0;i<4;i++)site.Tube(rustplate,new Vector3(4+i*.2f,.05f,-30.3f),new Vector3(4.5f+i*.26f,3.1f,-30.75f),.05f,7);
-        var lamp=new GameObject("Shed lamp").AddComponent<Light>();
-        lamp.type=LightType.Point;lamp.range=11;lamp.intensity=2.6f;lamp.color=new Color(1,.66f,.36f);lamp.transform.position=new Vector3(1.4f,4.6f,-28.6f);
+        Lamp(2,new Vector3(1.4f,4.4f,-27.8f),12,new Color(1,.66f,.38f)*2.2f);Lamp(3,new Vector3(-5.6f,2.9f,-23.6f),8,new Color(1,.70f,.42f)*1.6f);
         site.Floor(site.Mark("oil",Color.white,.88f),-2.9f,-21.4f,2.6f,2.2f,50);site.Floor(site.Mark("skid",new Color(1,1,1,.7f)),.2f,-17.4f,1.8f,8,3);
         site.Floor(site.Mark("st_bay",new Color(1,1,1,.7f)),0,-20,5,1.25f,180);
     }
@@ -367,7 +371,7 @@ public partial class Yard
                 for(int n=0;n<5;n++)site.Loose("tyre",p,new Vector3(site.R(-.08f,.08f),.16f+n*.29f,site.R(-.08f,.08f)),TyreFlat*Quaternion.Euler(0,0,n*70),1.85f);
                 for(int n=0;n<3;n++)site.Loose("tyre",p,new Vector3(1.18f,.16f+n*.27f,.5f),TyreFlat*Quaternion.Euler(0,0,n*50),1.7f);
                 site.Loose("tyre",p,new Vector3(-1,.53f,.5f),Quaternion.Euler(-16,66,0),1.8f);
-                site.Loose("rim",p,new Vector3(0,1.62f,0),Quaternion.Euler(90,0,0),2);
+                site.Loose("rim",p,new Vector3(-.95f,.17f,-.7f),Quaternion.Euler(90,0,0),1.7f);
             }
         }
     }

@@ -3,7 +3,7 @@ Properties{_Root("Root",Color)=(.10,.085,.03,1) _Tip("Tip",Color)=(.56,.45,.17,1
 SubShader{
  Tags{"RenderType"="Opaque"} Cull Off
  CGPROGRAM
- #pragma surface surf Blade vertex:vert addshadow nofog nolightmap nodynlightmap nometa
+ #pragma surface surf Blade vertex:vert addshadow noforwardadd nofog nolightmap nodynlightmap nometa
  #pragma target 3.0
  fixed4 _Root,_Tip; struct Input{float2 h;};
  void vert(inout appdata_full v,out Input o){

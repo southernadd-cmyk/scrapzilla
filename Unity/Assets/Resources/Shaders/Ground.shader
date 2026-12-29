@@ -7,8 +7,9 @@ Properties {
 SubShader {
  Tags{"RenderType"="Opaque"}
  CGPROGRAM
- #pragma surface surf Standard fullforwardshadows nofog nolightmap nodynlightmap nometa
+ #pragma surface surf Standard noforwardadd nofog nolightmap nodynlightmap nometa
  #pragma target 3.0
+ #include "Lamps.cginc"
  sampler2D _MainTex,_BumpMap,_Mask,_Rub,_RubN,_Grime;
  struct Input{float3 worldPos;};
  void surf(Input IN,inout SurfaceOutputStandard o){
@@ -24,7 +25,7 @@ SubShader {
   half dip=b.b*.62+n.r*.38; half damp=smoothstep(.455,.37,dip); half pool=smoothstep(.375,.345,dip+(f.g-.5)*.02);
   c*=lerp(1,.42,damp); c=lerp(c,half3(.018,.016,.013),pool);
   half3 t=lerp(an,rn,rubble); t.xy*=1.15*(1-pool); o.Normal=normalize(t+half3((f.rg-.5)*.012*pool,0));
-  o.Albedo=c; o.Metallic=0; o.Occlusion=lerp(m.r,1,pool);
+  c*=.74; o.Albedo=c; o.Emission=Lamps(IN.worldPos,half3(t.x,1,t.y),c); o.Metallic=0; o.Occlusion=lerp(m.r,1,pool);
   o.Smoothness=max(lerp((1-m.g)*.7+grease*.22,.12,rubble),max(damp*.62,pool*.965));
  }
  ENDCG

@@ -3,7 +3,7 @@ using UnityEngine;
 // Renders the yard at an adjustable scale, then develops it like film.
 public class Lens : MonoBehaviour
 {
-    public float focus=8, aperture=.006f, exposure=1, fade=1, haze=.011f;
+    public float focus=8, aperture=.006f, exposure=.92f, fade=1, haze=.0105f;
     public Color flash=Color.black;
     public Vector3 sun=Vector3.up;
     public int tier=2;
@@ -14,22 +14,24 @@ public class Lens : MonoBehaviour
     bool pinned;
     Material film;
     Camera cam;
-    RenderTexture plate;
+    RenderTexture plate, depth;
     static readonly float[] Scale={.5f,.68f,.85f,1};
     class Screening : MonoBehaviour
     {
         public Lens lens;
-        void OnRenderImage(RenderTexture s,RenderTexture d)=>Graphics.Blit(lens.plate?lens.plate:s,d);
+        void OnRenderImage(RenderTexture s,RenderTexture d)=>lens.Develop(d);
     }
     void Awake()
     {
         cam=GetComponent<Camera>();
         film=new Material(Site.Find("Film"));
         cam.allowHDR=true;cam.allowMSAA=false;
-        cam.depthTextureMode=DepthTextureMode.Depth;
+        cam.depthTextureMode=DepthTextureMode.None;
         var g=new GameObject("Screen");
         var o=g.AddComponent<Camera>();
         o.cullingMask=0;o.depth=10;o.clearFlags=CameraClearFlags.SolidColor;o.backgroundColor=Color.black;o.allowHDR=false;o.allowMSAA=false;
+        // depth decoding uses this camera's planes, so they must match the view
+        o.nearClipPlane=cam.nearClipPlane;o.farClipPlane=cam.farClipPlane;
         g.AddComponent<Screening>().lens=this;
         string url=Application.absoluteURL??"",gpu=SystemInfo.graphicsDeviceName??"";
         if(url.Contains("quality=low")||gpu.Contains("SwiftShader")){tier=0;pinned=true;}
@@ -40,12 +42,12 @@ public class Lens : MonoBehaviour
     {
         QualitySettings.vSyncCount=1;
         QualitySettings.shadows=ShadowQuality.All;
-        QualitySettings.shadowCascades=tier>0?4:1;
-        QualitySettings.shadowDistance=tier>0?62:34;
+        QualitySettings.shadowCascades=1;
+        QualitySettings.shadowDistance=tier>1?46:tier>0?38:30;
         QualitySettings.shadowResolution=tier>1?ShadowResolution.VeryHigh:tier==1?ShadowResolution.High:ShadowResolution.Medium;
         QualitySettings.shadowProjection=ShadowProjection.StableFit;
         QualitySettings.anisotropicFiltering=tier>0?AnisotropicFiltering.ForceEnable:AnisotropicFiltering.Disable;
-        QualitySettings.pixelLightCount=tier>1?3:1;
+        QualitySettings.pixelLightCount=1;
         if(key)key.shadows=tier>0?LightShadows.Soft:LightShadows.Hard;
         Fit();
     }
@@ -53,11 +55,13 @@ public class Lens : MonoBehaviour
     {
         int w=Mathf.Max(64,Mathf.RoundToInt(Screen.width*Scale[tier])),h=Mathf.Max(64,Mathf.RoundToInt(Screen.height*Scale[tier]));
         if(plate&&plate.width==w&&plate.height==h)return;
-        cam.targetTexture=null;
-        if(plate){plate.Release();Destroy(plate);}
-        plate=new RenderTexture(w,h,24,RenderTextureFormat.DefaultHDR){filterMode=FilterMode.Bilinear,name="Plate"};
-        plate.Create();
-        cam.targetTexture=plate;
+        if(plate){plate.Release();Destroy(plate);depth.Release();Destroy(depth);}
+        plate=new RenderTexture(w,h,0,RenderTextureFormat.DefaultHDR){filterMode=FilterMode.Bilinear,name="Plate"};
+        depth=new RenderTexture(w,h,24,RenderTextureFormat.Depth){filterMode=FilterMode.Point,name="Plate depth"};
+        plate.Create();depth.Create();
+        // Keeping the scene's own depth saves drawing everything a second time.
+        cam.SetTargetBuffers(plate.colorBuffer,depth.depthBuffer);
+        cam.aspect=(float)w/h;
     }
     void Update()
     {
@@ -78,14 +82,16 @@ public class Lens : MonoBehaviour
         var t=RenderTexture.GetTemporary(Mathf.Max(2,w),Mathf.Max(2,h),0,RenderTextureFormat.DefaultHDR);
         t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;return t;
     }
-    void OnRenderImage(RenderTexture src,RenderTexture dst)
+    void Develop(RenderTexture dst)
     {
+        var src=plate;
+        film.SetTexture("_PlateDepth",depth);
         int w=src.width,h=src.height;
         float tan=Mathf.Tan(cam.fieldOfView*.5f*Mathf.Deg2Rad);
         film.SetVector("_Ray",new Vector4(tan*cam.aspect,tan,0,0));
         film.SetMatrix("_ToWorld",cam.cameraToWorldMatrix);
-        film.SetVector("_Sun",sun);
-        film.SetColor("_Cool",new Color(.30f,.335f,.365f));film.SetColor("_Warm",new Color(.92f,.60f,.34f));
+        film.SetVector("_Sun",sun);film.SetVector("_Eye",cam.transform.position);
+        film.SetColor("_Cool",new Color(.215f,.255f,.29f));film.SetColor("_Warm",new Color(.60f,.45f,.32f));
         film.SetVector("_Haze",new Vector4(haze,.045f,7,.9f));
         bool ao=tier>0,dof=tier>1;
         film.SetVector("_Focus",new Vector4(focus,aperture,aperture*1.4f,dof?1:0));

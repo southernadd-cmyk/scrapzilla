@@ -37,7 +37,7 @@ public partial class Yard
         var origin=aim-hero.forward*2.65f;
         var tool=modules==null?hero.Find("Tool"):hero.GetChild(3);
         var focus=Vector3.Lerp(origin,aim,.52f)+Vector3.up*1.2f;
-        var view=focus+hero.right*5.3f+Vector3.up*.75f-hero.forward*1.1f;
+        var view=focus+hero.right*6.8f+Vector3.up*.8f-hero.forward*1.3f;
         note="Winding up the drum hammer";
         float start=Time.time;
         while(Time.time-start<.56f)
@@ -85,21 +85,16 @@ public partial class Yard
         }
         Strike(wreck,contact-hero.forward*.8f,hero.forward,0,true);popups.Clear();
         Kickup(aim,16,2.4f);
-        var flash=new GameObject("Arc").AddComponent<Light>();
-        flash.type=LightType.Point;flash.transform.position=contact+Vector3.up;
-        flash.color=new Color(1,.58f,.15f);flash.range=8;
         start=Time.time;
         while(Time.time-start<1.9f)
         {
             float t=Time.time-start;
-            flash.intensity=12*Mathf.Exp(-7*t);
             Breathe();
             eye.position=view-hero.right*(.5f*Ease(t/1.4f))+Random.insideUnitSphere*(.16f*Mathf.Exp(-6*t));
             eye.LookAt(focus);
             tool.localRotation=Quaternion.Euler(40*Mathf.Exp(-4*t),0,0);
             yield return null;
         }
-        Destroy(flash.gameObject);
         BreakWreck();
         smashing=false;
     }

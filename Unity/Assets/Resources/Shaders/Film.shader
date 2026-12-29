@@ -4,16 +4,16 @@ Properties{_MainTex("",2D)="white"{}}
 CGINCLUDE
  #include "UnityCG.cginc"
  #pragma target 3.0
- sampler2D _MainTex,_AO,_Bloom,_Blur; float4 _MainTex_TexelSize; UNITY_DECLARE_DEPTH_TEXTURE(_CameraDepthTexture); float4 _CameraDepthTexture_TexelSize;
- float4 _Ray; float4x4 _ToWorld; float3 _Sun; half4 _Cool,_Warm; float4 _Haze; float4 _Focus; float4 _Look; half4 _Flash; float _Seed;
+ sampler2D _MainTex,_AO,_Bloom,_Blur; float4 _MainTex_TexelSize; sampler2D_float _PlateDepth; float4 _PlateDepth_TexelSize;
+ float4 _Ray; float4x4 _ToWorld; float3 _Sun; half4 _Cool,_Warm; float4 _Haze; float3 _Eye; float4 _Focus; float4 _Look; half4 _Flash; float _Seed;
  struct v2f{float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
  v2f vert(appdata_img v){v2f o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.texcoord;return o;}
- float Raw(float2 uv){return SAMPLE_DEPTH_TEXTURE_LOD(_CameraDepthTexture,float4(uv,0,0));}
+ float Raw(float2 uv){return tex2Dlod(_PlateDepth,float4(uv,0,0)).r;}
  float Z(float2 uv){return LinearEyeDepth(Raw(uv));}
  float3 P(float2 uv){float z=Z(uv);return float3((uv*2-1)*_Ray.xy*z,z);}
  float Dither(float2 p){return frac(52.9829189*frac(dot(p,float2(.06711056,.00583715))));}
  half4 fAO(v2f i):SV_Target{
-  float2 e=_CameraDepthTexture_TexelSize.xy; float3 p=P(i.uv); if(p.z>70)return 1;
+  float2 e=_PlateDepth_TexelSize.xy; float3 p=P(i.uv); if(p.z>70)return 1;
   float3 l=p-P(i.uv-float2(e.x,0)),r=P(i.uv+float2(e.x,0))-p,d=p-P(i.uv-float2(0,e.y)),u=P(i.uv+float2(0,e.y))-p;
   float3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(u.z)?d:u)); if(n.z>0)n=-n;
   float a=Dither(i.pos.xy)*6.2832,s=0; float2 rad=.85/p.z/_Ray.xy*.5; rad=min(rad,.16);
@@ -28,13 +28,13 @@ CGINCLUDE
   half3 c=tex2D(_MainTex,i.uv).rgb; float raw=Raw(i.uv),z=LinearEyeDepth(raw); float3 v=float3((i.uv*2-1)*_Ray.xy,1); float len=length(v);
   float3 d=mul((float3x3)_ToWorld,float3(v.xy,-1))/len; half sky=Linear01Depth(raw)>.995;
   half ao=lerp(1,tex2D(_AO,i.uv).r,_Look.w*(1-sky)); half lum=dot(c,half3(.3,.6,.1)); c*=lerp(ao,1,saturate(lum*.35))*lerp(half3(1,.96,.92),1,ao);
-  float dist=z*len, y0=_WorldSpaceCameraPos.y, y1=y0+d.y*dist; float dens=exp(-max(0,min(y0,y1)*.5+max(0,y1)*.5)*_Haze.y);
+  float dist=z*len, y0=_Eye.y, y1=y0+d.y*dist; float dens=exp(-max(0,min(y0,y1)*.5+max(0,y1)*.5)*_Haze.y);
   half f=(1-exp(-max(0,dist-_Haze.z)*_Haze.x*dens))*_Haze.w; if(sky)f=saturate(exp(-max(0,d.y)*9))*_Haze.w;
   half s=saturate(dot(d,_Sun)); half3 air=lerp(_Cool.rgb,_Warm.rgb,pow(s*.5+.5,3))+_Warm.rgb*pow(s,14)*.9;
   return half4(max(0,lerp(c,air,f)),1);
  }
  half3 Box(float2 uv,float o){float4 e=_MainTex_TexelSize.xyxy*float4(-o,-o,o,o);return(tex2D(_MainTex,uv+e.xy).rgb+tex2D(_MainTex,uv+e.zy).rgb+tex2D(_MainTex,uv+e.xw).rgb+tex2D(_MainTex,uv+e.zw).rgb)*.25;}
- half4 fPre(v2f i):SV_Target{half3 c=min(Box(i.uv,1),24);half b=max(c.r,max(c.g,c.b));half k=clamp(b-.75,0,.9);k=k*k/3.6;return half4(c*max(k,b-1.2)/max(b,1e-4)/(1+b*.04),1);}
+ half4 fPre(v2f i):SV_Target{half3 c=min(Box(i.uv,1),24);half b=max(c.r,max(c.g,c.b));half k=clamp(b-1.1,0,1);k=k*k*.25;return half4(c*max(k,b-1.6)/max(b,1e-4)/(1+b*.04),1);}
  half4 fDown(v2f i):SV_Target{return half4(Box(i.uv,1),1);}
  half4 fUp(v2f i):SV_Target{return half4(Box(i.uv,.75)*.62+tex2D(_Bloom,i.uv).rgb,1);}
  float Coc(float z){return clamp((z-_Focus.x)/max(z,.1)*_Focus.y,-_Focus.z*.1,_Focus.z);}
@@ -51,11 +51,11 @@ CGINCLUDE
  half4 fFilm(v2f i):SV_Target{
   float2 q=i.uv-.5; float rr=dot(q,q); float2 ca=q*rr*.010*_Look.y;
   half3 c=tex2D(_MainTex,i.uv).rgb; c.r=tex2D(_MainTex,i.uv+ca).r; c.b=tex2D(_MainTex,i.uv-ca).b;
-  half4 b=tex2D(_Blur,i.uv); c=lerp(c,b.rgb,b.a*_Focus.w); c+=tex2D(_Bloom,i.uv).rgb*half3(.15,.135,.12);
+  half4 b=tex2D(_Blur,i.uv); c=lerp(c,b.rgb,b.a*_Focus.w); c+=tex2D(_Bloom,i.uv).rgb*half3(.105,.10,.095);
   c=c*_Look.x+_Flash.rgb*_Flash.a; c=Aces(c*1.55); 
-  half l=dot(c,half3(.2126,.7152,.0722)); c=lerp(l.xxx,c,.90);
+  half l=dot(c,half3(.2126,.7152,.0722)); c=lerp(l.xxx,c,.84);
   half3 g=pow(max(c,0),1/2.2); half gl=pow(l,1/2.2);
-  g+=half3(-.018,.004,.020)*(1-smoothstep(0,.45,gl)); g*=lerp(1,half3(1.035,1.0,.93),smoothstep(.4,.95,gl)); g=lerp(g,g*g*(3-2*g),.28);
+  g+=half3(-.016,.003,.017)*smoothstep(0,.12,gl)*(1-smoothstep(.15,.55,gl)); g*=lerp(1,half3(1.02,1.0,.965),smoothstep(.45,.95,gl)); g=lerp(g,g*g*(3-2*g),.42);
   g*=1-saturate(rr*1.35-.12)*.62*_Look.y;
   float n=frac(sin(dot(floor(i.pos.xy),float2(12.9898,78.233))+_Seed)*43758.5453)-.5; g+=n*.035*(1-gl*.6);
   return half4(pow(saturate(g),2.2),1);

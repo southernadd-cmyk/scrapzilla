@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.IO;
+using System.Collections.Generic;
 
 public partial class Yard
 {
@@ -45,8 +46,7 @@ public partial class Yard
                 for(int j=0;j<ix.Length;j++)ix[j]=bin.ReadInt32();
                 var mesh=new Mesh();
                 mesh.indexFormat=UnityEngine.Rendering.IndexFormat.UInt32;
-                mesh.vertices=vs;mesh.uv=uv;mesh.triangles=ix;
-                mesh.RecalculateNormals();
+                Forge(mesh,vs,uv,ix);m.SetFloat("_Edges",1);
                 var child=new GameObject("Scrap");
                 child.transform.SetParent(part.transform,false);
                 child.AddComponent<MeshFilter>().sharedMesh=mesh;
@@ -55,6 +55,50 @@ public partial class Yard
         }
         }
         modules=cache;
+    }
+    // Rounds shallow angles, keeps hard ones crisp, and records how far each point is from a hard edge.
+    static void Forge(Mesh mesh,Vector3[] vs,Vector2[] uv,int[] ix)
+    {
+        int n=ix.Length;
+        var id=new int[vs.Length];var seen=new Dictionary<Vector3Int,int>();
+        for(int i=0;i<vs.Length;i++)
+        {
+            var key=Vector3Int.RoundToInt(vs[i]*2000);
+            if(!seen.TryGetValue(key,out id[i]))seen[key]=id[i]=seen.Count;
+        }
+        var face=new Vector3[n/3];var around=new List<int>[seen.Count];
+        var edges=new Dictionary<long,int>();var hard=new HashSet<long>();
+        long Edge(int a,int b)=>a<b?((long)a<<32)|(uint)b:((long)b<<32)|(uint)a;
+        for(int t=0;t<n/3;t++)
+        {
+            face[t]=Vector3.Cross(vs[ix[t*3+1]]-vs[ix[t*3]],vs[ix[t*3+2]]-vs[ix[t*3]]);
+            for(int c=0;c<3;c++)
+            {
+                int v=id[ix[t*3+c]];(around[v]??(around[v]=new List<int>())).Add(t);
+                long e=Edge(v,id[ix[t*3+(c+1)%3]]);
+                if(!edges.TryGetValue(e,out int other)){edges[e]=t;hard.Add(e);}
+                else if(Vector3.Dot(face[t].normalized,face[other].normalized)>.80f)hard.Remove(e);
+            }
+        }
+        var P=new Vector3[n];var N=new Vector3[n];var U=new Vector2[n];var D=new Vector3[n];var I=new int[n];
+        for(int t=0;t<n/3;t++)
+        {
+            var flat=face[t].normalized;float twice=face[t].magnitude;
+            for(int c=0;c<3;c++)
+            {
+                int k=t*3+c;var sum=Vector3.zero;
+                foreach(int f in around[id[ix[k]]])if(Vector3.Dot(face[f].normalized,flat)>.72f)sum+=face[f];
+                P[k]=vs[ix[k]];U[k]=uv[ix[k]];N[k]=sum.sqrMagnitude>0?sum.normalized:Vector3.up;I[k]=k;
+            }
+            for(int c=0;c<3;c++)
+            {
+                int a=ix[t*3+(c+1)%3],b=ix[t*3+(c+2)%3];
+                bool sharp=hard.Contains(Edge(id[a],id[b]));float far=sharp?0:9;
+                D[t*3][c]=D[t*3+1][c]=D[t*3+2][c]=far;
+                if(sharp)D[t*3+c][c]=twice/Mathf.Max(1e-5f,(vs[a]-vs[b]).magnitude);
+            }
+        }
+        mesh.vertices=P;mesh.normals=N;mesh.uv=U;mesh.SetUVs(1,new List<Vector3>(D));mesh.triangles=I;mesh.RecalculateBounds();
     }
     Transform Assemble(int[] kit,bool boss)
     {

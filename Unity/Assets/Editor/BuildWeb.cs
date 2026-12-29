@@ -50,6 +50,14 @@ public static class BuildWeb
         PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL,new[]{UnityEngine.Rendering.GraphicsDeviceType.OpenGLES3});
         PlayerSettings.WebGL.template="PROJECT:Yard";
         EditorUserBuildSettings.webGLBuildSubtarget=WebGLTextureSubtarget.DXT;
+        // Single shadow map read directly in the forward pass: no depth prepass, no screen-space gather.
+        foreach(UnityEngine.Rendering.GraphicsTier tier in System.Enum.GetValues(typeof(UnityEngine.Rendering.GraphicsTier)))
+        {
+            var t=UnityEditor.Rendering.EditorGraphicsSettings.GetTierSettings(BuildTargetGroup.WebGL,tier);
+            t.cascadedShadowMaps=false;t.hdr=true;t.standardShaderQuality=UnityEditor.Rendering.ShaderQuality.High;t.renderingPath=RenderingPath.Forward;
+            t.reflectionProbeBoxProjection=false;t.reflectionProbeBlending=false;
+            UnityEditor.Rendering.EditorGraphicsSettings.SetTierSettings(BuildTargetGroup.WebGL,tier,t);
+        }
         CheckShaders();
         Generate();
         PlayerSettings.productName = "Scrapzilla Yard";

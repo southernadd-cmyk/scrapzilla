@@ -16,6 +16,7 @@ public partial class Yard : MonoBehaviour
     Vector3 home=new Vector3(0,0,-24);
     void Start()
     {
+        useGUILayout=false;
         data=PlayerPrefs.HasKey(Key)?JsonUtility.FromJson<Roster>(PlayerPrefs.GetString(Key)):new Roster();
         Roster.Names[0]="Hydraulic claw";
         Roster.Names[1]="Truck grille";

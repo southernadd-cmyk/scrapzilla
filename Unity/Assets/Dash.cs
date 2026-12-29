@@ -26,11 +26,11 @@ public partial class Yard
             var mid=new Vector3(x+w/2,y+h/2,0);
             GUI.matrix=keep*Matrix4x4.TRS(mid,Quaternion.Euler(0,0,turn),Vector3.one)*Matrix4x4.Translate(-mid);
         }
-        GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Art(n));GUI.color=Color.white;GUI.matrix=keep;
+        GUI.color=c.linear;GUI.DrawTexture(new Rect(x,y,w,h),Art(n));GUI.color=Color.white;GUI.matrix=keep;
     }
     void Block(float x,float y,float w,float h,Color c)
     {
-        GUI.color=c;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
+        GUI.color=c.linear;GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture);GUI.color=Color.white;
     }
     void Plate(float x,float y,float w,float h,Color fill,Color edge)
     {
@@ -42,8 +42,8 @@ public partial class Yard
         if(Event.current.type!=EventType.Repaint)return;
         // the art carries an 8px margin for its glow
         var r=new Rect(x-8,y-8,w+16,h+16);
-        GUI.color=fill;frameFill.Draw(r,false,false,false,false);
-        GUI.color=edge;frameEdge.Draw(r,false,false,false,false);
+        GUI.color=fill.linear;frameFill.Draw(r,false,false,false,false);
+        GUI.color=edge.linear;frameEdge.Draw(r,false,false,false,false);
         GUI.color=Color.white;
     }
     void Line(float x,float y,float w,string value,int px,Color c,int align=-1,bool heavy=true,bool shadow=true)
@@ -123,6 +123,7 @@ public partial class Yard
         lit=Mathf.MoveTowards(lit,1,Time.unscaledDeltaTime*7);
         barHero=Mathf.MoveTowards(barHero,shownHero,Time.deltaTime*34);barRival=Mathf.MoveTowards(barRival,shownRival,Time.deltaTime*34);
     }
+    readonly Vector2[] tags=new Vector2[3];
     void OnGUI()
     {
         if(ours==null||!eye)return;
@@ -154,17 +155,33 @@ public partial class Yard
             Line(w-440,14,412,data.player.Count+" PARTS     "+data.wins+" WON     "+data.losses+" LOST",20,Ice,1,false);
         }
         if(bay)Readout(w,h);
-        if(!bay&&!fight&&!choosing)for(int i=0;i<30;i++)
-        {
-            if(!junk[i])continue;
-            float d=Vector3.Distance(junk[i].position,hero.position);
-            if(d>20||!Project(junk[i].position+Vector3.up*2.7f,w,h,out var at)||at.y<100||at.y>h-190)continue;
-            bool better=Roster.Power(i%9)>Roster.Power(ours[i%3]);float a=Mathf.Clamp01((20-d)/6);
-            Sprite("hud_arrow",at.x-11,at.y-6,22,22,Fade(better?Amber:Ice,a));
-            Line(at.x-110,at.y-32,220,Roster.Names[i%9].ToUpper()+(better?"  UPGRADE":""),16,Fade(better?Amber:Ice,a),0,false);
-        }
+        if(!bay&&!fight&&!choosing&&!smashing&&!ready)Tags(w,h);
         Popups(w,h);
         Commands(w,h);
+    }
+    // Nearest three wrecks only, and never two labels on top of each other.
+    void Tags(float w,float h)
+    {
+        int shown=0;float past=0;
+        while(shown<3)
+        {
+            int best=-1;float near=22;
+            for(int i=0;i<30;i++)
+            {
+                if(!junk[i])continue;
+                float d=Vector3.Distance(junk[i].position,hero.position);
+                if(d>past&&d<near){near=d;best=i;}
+            }
+            if(best<0)return;
+            past=near;
+            if(!Project(junk[best].position+Vector3.up*2.5f,w,h,out var at)||at.x<90||at.x>w-90||at.y<100||at.y>h-190)continue;
+            bool clash=false;for(int k=0;k<shown;k++)clash|=Mathf.Abs(tags[k].x-at.x)<230&&Mathf.Abs(tags[k].y-at.y)<34;
+            if(clash)continue;
+            tags[shown++]=at;
+            bool better=Roster.Power(best%9)>Roster.Power(ours[best%3]);var tone=Fade(better?Amber:Ice,Mathf.Clamp01((22-near)/5));
+            Sprite("hud_arrow",at.x-11,at.y-6,22,22,tone);
+            Line(at.x-110,at.y-34,220,Roster.Names[best%9].ToUpper()+(better?"  UPGRADE":""),17,tone,0,false);
+        }
     }
     void Readout(float w,float h)
     {

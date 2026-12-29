@@ -10,7 +10,7 @@ public partial class Yard
     Vector3 lookAt;
     float heading, trauma, lean;
     bool closeUp;
-    readonly MaterialPropertyBlock heat=new MaterialPropertyBlock();
+    MaterialPropertyBlock heat;
     class Popup { public Vector3 at; public string text; public Color color; public float born; }
     readonly List<Popup> popups=new List<Popup>();
 
@@ -32,19 +32,19 @@ public partial class Yard
         }
         else if(want==Shot.Ring)
         {
-            pos=new Vector3(.05f,2.12f,15.15f);aim=new Vector3(-.12f,1.42f,26);
-            lens.focus=10.4f;pace=4.5f;
+            pos=new Vector3(.75f,2.25f,12.9f);aim=new Vector3(-.15f,1.18f,25);
+            lens.focus=11.2f;pace=4.5f;
         }
         else if(want==Shot.Clash)
         {
             var mid=(hero.position+foe.position)/2;
-            pos=mid+new Vector3(4.55f,1.05f,.35f+lean*.7f);aim=mid+Vector3.up*1.12f;fov=43;pace=7;
-            lens.focus=4.7f;ap=.007f;
+            pos=mid+new Vector3(7.1f,.95f,-.5f+lean*.8f);aim=mid+Vector3.up*.92f;fov=39;pace=7;
+            lens.focus=7;ap=.0075f;
         }
         else if(want==Shot.Wreck&&target>=0&&junk[target])
         {
             var mid=(hero.position+junk[target].position)/2;
-            pos=mid+hero.right*4.6f+Vector3.up*1.5f-hero.forward*2.5f;aim=mid+Vector3.up*.95f+hero.right*.2f;lens.focus=4.9f;pace=3.2f;
+            pos=mid+hero.right*6f+Vector3.up*1.7f-hero.forward*3.1f;aim=mid+Vector3.up*.75f;lens.focus=6.4f;pace=3.2f;
         }
         else
         {
@@ -76,6 +76,7 @@ public partial class Yard
 
     void Heat(Transform bot,float amount)
     {
+        if(heat==null)heat=new MaterialPropertyBlock();
         heat.SetColor("_Hot",new Color(1,.34f,.10f)*amount);
         foreach(var r in bot.GetComponentsInChildren<MeshRenderer>())r.SetPropertyBlock(heat);
     }
@@ -91,10 +92,9 @@ public partial class Yard
     }
     IEnumerator Glare(Vector3 at)
     {
-        var l=new GameObject("Impact light").AddComponent<Light>();
-        l.type=LightType.Point;l.range=9;l.color=new Color(1,.58f,.26f);l.transform.position=at+Vector3.right*.5f;
-        for(float t=0;t<.4f;t+=Time.deltaTime){l.intensity=9*Mathf.Exp(-9*t);yield return null;}
-        Destroy(l.gameObject);
+        // one soft bloom of light, well under strobe rates
+        for(float t=0;t<.45f;t+=Time.deltaTime){Lamp(4,at+Vector3.right*.6f,7,new Color(1,.56f,.24f)*(6*Mathf.Exp(-9*t)));yield return null;}
+        Lamp(4,at,1,Color.clear);
     }
     // Plates and bolts knocked loose, left to clatter on the slab.
     IEnumerator Shed(Vector3 at,Vector3 dir,int count)
@@ -175,7 +175,7 @@ public partial class Yard
                     hero.position=a-side*1.9f*slip-dir*(landed&&hurt>0?.5f*Mathf.Exp(-3*(t-.42f)):0);
                     hero.rotation=Quaternion.LookRotation(dir)*Quaternion.Euler(hurt>0?-12*jolt:0,slip*24,slip*13+(hurt>0?7*jolt:0));
                 }
-                Heat(ours_?foe:hero,landed&&(ours_||hurt>0)?1.7f*Mathf.Exp(-6*(t-.42f)):0);
+                Heat(ours_?foe:hero,landed&&(ours_||hurt>0)?(.42f)*Mathf.Exp(-7*(t-.42f)):0);
                 if(t>=.42f&&!landed)
                 {
                     landed=true;
@@ -217,7 +217,7 @@ public partial class Yard
                 foe.rotation=Quaternion.LookRotation(-dir)*Quaternion.Euler(-9*Ease(t*2),0,17*Ease(t*1.6f));
                 foe.position=b+Vector3.down*.16f*Ease(t);
                 if(Time.time>next_){next_=Time.time+.22f;Burst(b+Vector3.up*Random.Range(.6f,1.9f)-dir*.6f,-dir+Random.insideUnitSphere,26,.7f);for(int i=0;i<3;i++)Puff(smoke,b+Vector3.up*1.6f+Random.insideUnitSphere*.5f,Vector3.up*1.6f,1.6f,2.8f,SootTone,.6f);trauma=Mathf.Max(trauma,.4f);}
-                Heat(foe,1.2f*(1-t));lean=t;Follow();yield return null;
+                Heat(foe,.4f*(1-t));lean=t;Follow();yield return null;
             }
         }
         closeUp=false;
