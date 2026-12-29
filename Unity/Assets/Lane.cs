@@ -365,8 +365,9 @@ public partial class Yard
             case "mend":a.hp++;Say(Head(a),"+1",Phosphor,44);for(int i=0;i<12;i++)Puff(embers,Head(a)-Vector3.up*Random.value,Vector3.up*.8f+Random.insideUnitSphere*.4f,.08f,.9f,new Color(.3f,1,.6f),1);yield return Beat(.3f);break;
             case "hurt":
             {
-                a.hp=Mathf.Max(0,a.hp-b.n);a.jolt=1;a.kick=b.why=="crush"||b.why=="wire"?0:me!=null&&a!=me?Mathf.Sign(a.x-me.x):-a.dir;
+                a.hp=Mathf.Max(0,a.hp-b.n);a.jolt=1;a.kick=b.why=="crush"||b.why=="wire"||b.why=="fuel"?0:me!=null&&a!=me?Mathf.Sign(a.x-me.x):-a.dir;
                 Strike(a.t,Spot(a.x)+new Vector3(-a.kick*.5f,1.15f,-.25f),Vector3.right*a.kick+Vector3.up*.3f,b.n,b.n>=3);
+                if(b.why=="fuel")Say(Head(a)+Vector3.up*.35f,"OUT OF FUEL",Alarm);
                 if(b.why=="wire")Say(Head(a)+Vector3.up*.35f,"SHOCKED",Ice);
                 yield return Beat(b.n>=3?.36f:.26f);
                 break;

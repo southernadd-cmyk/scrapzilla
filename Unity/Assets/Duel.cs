@@ -85,7 +85,7 @@ public partial class Yard
     string Situation()
     {
         var list=st.foes.Where(f=>f.k!="D").OrderBy(f=>Mathf.Abs(f.x-st.x)).Select(f=>Name(f.k)+" "+Mathf.Abs(f.x-st.x)+(f.x<st.x?" left":" right")+(f.aim>=0?" about to strike":""));
-        return "Your health "+st.hp+". "+string.Join(". ",list)+". ";
+        return "Your health "+st.hp+". "+(st.fuel<=4?st.fuel>0?"Fuel for "+st.fuel+" turns. ":"Out of fuel. ":"")+string.Join(". ",list)+". ";
     }
     void SpeakChoice()
     {

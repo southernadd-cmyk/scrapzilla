@@ -61,6 +61,7 @@ const fail=m=>{throw Error(m)};
   s=await until(s=>s.mode==='garage'&&!s.busy,'garage');for(const slot of ['Weapon','Hull','Drive'])if(Math.random()<.6)await click(slot);
   await settle();await shot('garage'+y);await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'next fight');await settle();await shot('yard'+y);const from=turns;
   while(s.mode==='fight'&&turns-from<45)s=await go(click,turns-from<4?'yard'+y+'-'+(turns-from+1):'');
+  if(s.mode==='fight')fail('Yard never ended');
   console.log('Yard',s.yard.n,'by',rules.CREWS[s.yard.crew].name,s.yard.hazards.join('+'),':',turns-from,'turns, now',s.mode,'|',s.note)}
  // two switches: Space moves, Enter selects, nothing advances by itself. The run is still there after a reload.
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
