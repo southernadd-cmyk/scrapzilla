@@ -5,33 +5,23 @@ using System.Runtime.InteropServices;
 
 public partial class Yard
 {
-    int round, pace;
-    bool spent, recovering, resolving, settings, voice;
+    int pace;
+    bool resolving, settings, voice;
     string spoken="";
     float Delay=>new[]{1.5f,2f,3f,4f,1f}[pace];
-    int Threat=>new[]{1,0,2,0}[round%4];
-    int Incoming=>new[]{20,35,48}[Threat]+Mathf.Max(0,Roster.Damage(theirs)-15);
-    string Forecast=>new[]{"Quick strike","Charge","Power smash"}[Threat]+"  •  "+Incoming+" damage";
-    struct Move
+    // "Smash 7 in 10, Rush 3 in 10", likeliest first.
+    IEnumerable<int> Likely()=>Enumerable.Range(0,3).Where(r=>tell[r]>0).OrderByDescending(r=>tell[r]);
+    string Odds=>string.Join(", ",Likely().Select(r=>Bout.Acts[r]+" "+tell[r]+" in 10"));
+    // What each answer would do against each thing the rival may try.
+    List<string> Outcomes(int m,out bool burns)
     {
-        public string name;
-        public int damage, gain;
-        public bool safe;
-        public Move(string label,int dmg,int delta,bool block=false)
-        {name=label;damage=dmg;gain=delta;safe=block;chargeFull=false;}
-        public string Detail=>damage+" dmg"+(safe?" / safe":"")+(gain>0?(chargeFull?" / full":" / +1 power"):gain<0?" / "+gain+" power":"");
-        public bool chargeFull;
-    }
-    List<Move> Moves()
-    {
-        var m=new List<Move>();
-        if(charge==3)m.Add(new Move("Overdrive",58,-3,true));
-        m.Add(new Move(ours[0]<0?"Jab":Roster.Names[ours[0]%10],ours[0]<0?16:ours[0]%10==6?25:ours[0]%10==3?23:22,1));
-        if(charge>0)m.Add(new Move("Drum hammer",37,-1));
-        if(!recovering)m.Add(new Move(Threat==0?"Dodge":"Dodge & counter",Threat==1?26:Threat==2?15:0,1,true));
-        if(!spent)m.Add(new Move("Throw oil drum",31,0,true));
-        for(int i=0;i<m.Count;i++){var a=m[i];a.chargeFull=charge==3;m[i]=a;}
-        return m;
+        burns=false;var list=new List<string>();
+        foreach(int r in Likely())
+        {
+            var n=rules.Clash(st,m,r);burns|=n.burnt;
+            list.Add(Bout.Acts[r]+": deal "+n.hit+", take "+n.took);
+        }
+        return list;
     }
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern void SayMove(string text);
@@ -47,13 +37,13 @@ public partial class Yard
 #endif
     }
     // Mirrors the game state to the page, so browser checks read facts rather than pixels.
-    [System.Serializable] class Facts { public string mode; public int hp,rival,charge,cursor,tier,fps; public bool busy,scan; public string[] choices; }
+    [System.Serializable] class Facts { public string mode; public int hp,rival,heat,up,arm,leg,last,act,round,mood,cursor,tier,fps; public bool busy,scan; public string[] choices; public int[] tell,power; }
     string shared="";
     void Share()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         string mode=settings?"settings":briefing?"briefing":routes?"routes":bay?"bay":ready?"ready":choosing?"choosing":fight?"fight":"drive";
-        string json=JsonUtility.ToJson(new Facts{mode=mode,hp=hp,rival=enemyHp,charge=charge,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving,scan=scan,choices=Choices()});
+        string json=JsonUtility.ToJson(new Facts{mode=mode,hp=st.h,rival=st.e,heat=st.heat,up=st.up,arm=st.arm,leg=st.leg,last=st.last,act=act,round=round,mood=mood,tell=tell,power=new[]{rules.smash,rules.rush,rules.trade,rules.stop,rules.brace,rules.slip},cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving,scan=scan,choices=Choices()});
         if(json!=shared){shared=json;ShareState(json);}
 #endif
     }
@@ -63,8 +53,8 @@ public partial class Yard
         string label=Choices()[cursor];
         if(voice && spoken!=label)
         {
-            string detail=fight?Moves()[cursor].Detail:routes&&cursor<3?Offer(cursor):"";
-            string intro=spoken==""?(fight?"Compactor. "+Forecast+". Your health "+hp+". Rival health "+enemyHp+". Power "+charge+". ":note+". "):"";
+            string detail=fight?string.Join(". ",Outcomes(cursor,out bool burns))+(burns?". Overheats":"")+(cursor==Bout.Vent?". Cools you":""):routes&&cursor<3?Offer(cursor):"";
+            string intro=spoken==""?(fight?note+" Rival: "+Odds+". Your health "+st.h+". Rival health "+st.e+". Heat "+st.heat+". ":note+". "):"";
             SayMove(intro+label+" "+detail);
             spoken=label;
         }

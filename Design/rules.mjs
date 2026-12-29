@@ -14,4 +14,4 @@ export function clash(s,m,r,p=P){
  if(m===3){n.heat=0;n.took=Math.max(0,into-1)}else n.heat+=s.last===m?p.again:1;
  n.up=+(r===2&&m!==0);
  if(n.heat>=p.limit){n.burnt=1;n.heat=1;n.took+=p.burn}
- n.e=Math.max(0,s.e-n.hit);n.h=Math.max(0,s.h-(n.e===0?0:n.took));return n}
+ n.e=Math.max(0,s.e-n.hit);if(n.e===0)n.took=0;n.h=Math.max(0,s.h-n.took);return n}
