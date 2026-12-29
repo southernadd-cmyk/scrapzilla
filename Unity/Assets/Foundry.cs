@@ -11,6 +11,16 @@ public partial class Yard
         if(!pack)return;
         var cache=new GameObject[20];
         using(var bin=new BinaryReader(new MemoryStream(pack.bytes)))
+        {
+        var liveries=new Texture2D[bin.ReadInt32()];
+        for(int i=0;i<liveries.Length;i++)
+        {
+            var t=new Texture2D(2,2,TextureFormat.RGBA32,true);
+            t.LoadImage(bin.ReadBytes(bin.ReadInt32()),false);
+            if(t.width%4==0&&t.height%4==0)t.Compress(false);
+            t.Apply(false,true);t.anisoLevel=6;
+            liveries[i]=t;
+        }
         for(int i=0;i<20;i++)
         {
             sockets[i]=new Vector3(-bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle());
@@ -18,16 +28,11 @@ public partial class Yard
             part.SetActive(false);
             for(int n=bin.ReadInt32();n>0;n--)
             {
-                var m=new Material(steel);
-                m.color=new Color(bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle()).gamma;
-                m.SetFloat("_Glossiness",.25f);
-                int len=bin.ReadInt32();
-                if(len>0)
-                {
-                    var texture=new Texture2D(2,2);
-                    texture.LoadImage(bin.ReadBytes(len),true);
-                    m.mainTexture=texture;
-                }
+                var tint=new Color(bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle()).gamma;
+                float metal=bin.ReadSingle(),rough=bin.ReadSingle();
+                int skin=bin.ReadInt32();
+                var m=Coat(tint,Mathf.Clamp(metal,.12f,.92f),Mathf.Clamp(1-rough*.62f,.34f,.8f),skin<0?.38f:.52f);
+                if(skin>=0)m.mainTexture=liveries[skin];
                 int count=bin.ReadInt32();
                 var vs=new Vector3[count];
                 var uv=new Vector2[count];
@@ -48,6 +53,7 @@ public partial class Yard
                 child.AddComponent<MeshRenderer>().sharedMaterial=m;
             }
         }
+        }
         modules=cache;
     }
     Transform Assemble(int[] kit,bool boss)
@@ -64,7 +70,7 @@ public partial class Yard
             if(i==2)obj.name="Tool";
             obj.SetActive(true);
         }
-        root.localScale=Vector3.one*.82f;
+        root.localScale=Vector3.one*(boss?.92f:.86f);
         return root;
     }
 }

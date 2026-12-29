@@ -11,6 +11,7 @@ public partial class Yard : MonoBehaviour
     int hp, enemyHp, cursor, page, target=-1;
     bool fight, choosing, scan=true;
     float next, hit, swing;
+    float shownHero, shownRival, barHero, barRival;
     string note="Salvage stronger parts, then beat Compactor to win the cup.";
     Vector3 home=new Vector3(0,0,-24);
     void Start()
@@ -25,8 +26,8 @@ public partial class Yard : MonoBehaviour
         scan=PlayerPrefs.GetInt("autoScan",1)==1;
         pace=PlayerPrefs.GetInt("scanPace",0);
         voice=PlayerPrefs.GetInt("readMoves",1)==1;
-        LoadParts();
         BuildYard();
+        LoadParts();
         // Put the first upgrade of each class within a short drive of spawn.
         for(int k=0;k<3;k++)
         {
@@ -51,10 +52,11 @@ public partial class Yard : MonoBehaviour
         foe=Assemble(theirs,true);
         hero.position=home;
         next=Time.time+Delay;
-        foe.position=new Vector3(0,0,28);hero.rotation=Quaternion.identity;
+        foe.position=FoeMark;hero.rotation=Quaternion.identity;
         foe.rotation=Quaternion.Euler(0,180,0);
         hp=Roster.Hull(ours);
         enemyHp=Roster.Hull(theirs);
+        shownHero=barHero=hp;shownRival=barRival=enemyHp;
         fight=choosing=false;
         target=-1;
         cursor=page=0;
@@ -62,7 +64,7 @@ public partial class Yard : MonoBehaviour
     }
     bool bay=true, routes, ready, briefing;
     int charge;
-    float kick,turn;
+    float turn;
     string[] lanes={"Tool shed","Body shop","Tyre dump"};
     int Nearest(int slot)=>Enumerable.Range(0,30).Where(i=>junk[i]!=null && i%3==slot)
         .OrderByDescending(i=>Roster.Power(i%9)>Roster.Power(ours[slot])).ThenBy(i=>Vector3.Distance(hero.position,junk[i].position)).DefaultIfEmpty(-1).First();
@@ -70,23 +72,6 @@ public partial class Yard : MonoBehaviour
     {
         int i=Nearest(slot);
         return i<0?"Cleared":Roster.Names[i%9]+"    "+Roster.Power(i%9)+(Roster.Power(i%9)>Roster.Power(ours[slot])?"  UP":"");
-    }
-    void Follow()
-    {
-        var focus=fight||choosing?(hero.position+foe.position)/2:hero.position;
-        if(bay || briefing)
-        {
-            Transform actor=briefing?foe:hero;
-            if(!briefing){hero.rotation=Quaternion.identity;hero.position=home+Vector3.up*.23f;}
-            else foe.rotation=Quaternion.Euler(0,180,0);
-            var centre=actor.position+Vector3.up*1.42f;
-            eye.position=centre+Quaternion.Euler(0,briefing?204:turn+24,0)*new Vector3(0,1.48f,7.3f);
-            eye.LookAt(centre);
-            eye.position+=eye.right*1.36f;
-            return;
-        }
-        eye.position=focus+(fight||choosing?new Vector3(8.9f,4.5f,0):new Vector3(0,7,-9))+Random.insideUnitSphere*Mathf.Max(0,kick-Time.time);
-        eye.LookAt(focus+Vector3.up);
     }
     string Label(int id)=>id<0?"Spare":Roster.Names[id%10]+" #"+id;
     string[] Choices()
@@ -128,9 +113,9 @@ public partial class Yard : MonoBehaviour
             briefing=false;turn=0;
             if(n==0)
             {
-                hero.position=new Vector3(0,0,24);
-                hero.rotation=Quaternion.identity;
-                foe.rotation=Quaternion.Euler(0,180,0);
+                hero.position=HeroMark;foe.position=FoeMark;
+                hero.rotation=Quaternion.LookRotation(FoeMark-HeroMark);
+                foe.rotation=Quaternion.LookRotation(HeroMark-FoeMark);
                 bay=false;target=-1;fight=true;charge=1;
                 round=0;spent=recovering=false;
                 note="Choose when ready. Safe moves prevent damage.";
@@ -188,7 +173,7 @@ public partial class Yard : MonoBehaviour
                     int item=data.Smash(target);
                     int gain=Roster.Power(item)-Roster.Power(ours[Roster.Slot(item)]);
                     note=Roster.Names[item%10]+(gain>0?" fitted  +"+gain+" power":" stored in garage");
-                    bay=true;turn=0;kick=Time.time+.2f;
+                    bay=true;turn=0;
                     ResetBots();
                     hit=Time.time+.85f;
     }
@@ -197,6 +182,8 @@ public partial class Yard : MonoBehaviour
         int Axis(KeyCode a, KeyCode b) => Input.GetKey(a)||Input.GetKey(b)?1:0;
         var dir=new Vector3(Axis(KeyCode.RightArrow,KeyCode.D)-Axis(KeyCode.LeftArrow,KeyCode.A),
             0,Axis(KeyCode.UpArrow,KeyCode.W)-Axis(KeyCode.DownArrow,KeyCode.S));
+        // Steering follows the view, so up always means away from the camera.
+        dir=Quaternion.Euler(0,heading,0)*dir;
         if(dir.sqrMagnitude>0)target=-1;
         if(target<0)
         {
@@ -216,7 +203,7 @@ public partial class Yard : MonoBehaviour
         }
         if(dir.sqrMagnitude>0)
         {
-            hero.forward=dir.normalized;
+            hero.rotation=Quaternion.RotateTowards(hero.rotation,Quaternion.LookRotation(dir.normalized),Time.deltaTime*230);
             float travel=Roster.Speed(ours)*Time.deltaTime;
             var pos=hero.position+dir.normalized*(target>=0?Mathf.Min(dir.magnitude,travel):travel);
             hero.position=new Vector3(Mathf.Clamp(pos.x,-31,31),0,Mathf.Clamp(pos.z,-31,31));
@@ -224,6 +211,7 @@ public partial class Yard : MonoBehaviour
     }
     void Update()
     {
+        Share();
         if(smashing||resolving)return;
         int count=Choices().Length;
         if(cursor>=count)cursor=0;
@@ -238,6 +226,7 @@ public partial class Yard : MonoBehaviour
         hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
         foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
         Motion();
+        Breathe();
         Follow();
     }
 }

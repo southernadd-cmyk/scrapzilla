@@ -8,5 +8,6 @@ mergeInto(LibraryManager.library,{
   ReadingMove:function(){
     var s=window.speechSynthesis;
     return s&&(s.speaking||s.pending)?1:0;
-  }
+  },
+  ShareState:function(ptr){window.yardState=JSON.parse(UTF8ToString(ptr));}
 });

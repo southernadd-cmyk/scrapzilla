@@ -1,5 +1,4 @@
 using UnityEngine;
-using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.InteropServices;
@@ -34,70 +33,10 @@ public partial class Yard
         for(int i=0;i<m.Count;i++){var a=m[i];a.chargeFull=charge==3;m[i]=a;}
         return m;
     }
-    IEnumerator Exchange(Move move)
-    {
-        resolving=true;
-        bool evade=move.name.StartsWith("Dodge");
-        bool toss=move.name=="Throw oil drum";
-        int hurt=move.safe||move.damage>=enemyHp?0:Incoming;
-        note=move.name;
-        var a=hero.position;var b=foe.position;
-        Transform drum=null;
-        if(toss)
-        {
-            drum=Drum(null,Rust,0,0,0,.8f,1.1f);
-            for(int i=-1;i<=1;i++)Drum(drum,Yellow,0,i*.68f,0,1.05f,.10f);
-        }
-        var hand=modules!=null && (toss||move.gain<0)?hero.GetChild(3):hero.Find("Tool");
-        float start=Time.time;
-        bool landed=false;
-        while(Time.time-start<1.45f)
-        {
-            float t=(Time.time-start)/1.45f;
-            float lunge=Mathf.Sin(Mathf.PI*Mathf.Clamp01(t*2));
-            float reply=Mathf.Sin(Mathf.PI*Mathf.Clamp01((t-.5f)*2));
-            hero.position=a+(evade?Vector3.right*1.5f*Mathf.Sin(t*Mathf.PI):Vector3.forward*lunge*(toss?0:1.2f))-Vector3.forward*(hurt>0?reply*.45f:0);
-            foe.position=b+Vector3.forward*(lunge*.35f-(move.damage<enemyHp?reply:0));
-            hand.localRotation=Quaternion.Euler(-80*lunge,0,0);
-            foe.Find("Tool").localRotation=Quaternion.Euler(-70*reply,0,0);
-            if(drum)
-            {
-                drum.position=Vector3.Lerp(a,b,t*2)+Vector3.up*(1.5f+lunge*1.8f);
-                drum.rotation=Quaternion.Euler(t*720,0,0);
-            }
-            if(t>=.45f&&!landed)
-            {
-                landed=true; kick=Time.time+.14f;
-                if(drum)Destroy(drum.gameObject);
-                note=move.damage+" dealt   /   "+(hurt==0?"No damage taken":hurt+" taken");
-            }
-            Follow();
-            yield return null;
-        }
-        if(drum)Destroy(drum.gameObject);
-        hero.position=a;foe.position=b;
-        hand.localRotation=foe.Find("Tool").localRotation=Quaternion.identity;
-        hp=Mathf.Max(0,hp-hurt);enemyHp=Mathf.Max(0,enemyHp-move.damage);
-        charge=Mathf.Clamp(charge+move.gain,0,3);spent|=toss;recovering=evade;round++;
-        resolving=false;cursor=0;next=Time.time+Delay;spoken="";
-        if(enemyHp==0)
-        {
-            data.wins++;fight=false;choosing=data.rival.Count>0;
-            note=choosing?"Victory! Choose one part.":"Victory! Only spare parts left.";
-            if(!choosing){bay=true;ResetBots();}
-        }
-        else if(hp==0)
-        {
-            data.losses++;bay=true;
-            int id=data.Pick();
-            note=data.Claim(false,id)?"Compactor took "+Label(id):"Defeat. Spares are safe.";
-            ResetBots();
-        }
-        else note=move.damage+" dealt / "+hurt+" taken. "+(recovering?"Dodge recharges next round.":"Choose when ready.");
-    }
 #if UNITY_WEBGL && !UNITY_EDITOR
     [DllImport("__Internal")] static extern void SayMove(string text);
     [DllImport("__Internal")] static extern int ReadingMove();
+    [DllImport("__Internal")] static extern void ShareState(string json);
 #endif
     bool Reading()
     {
@@ -105,6 +44,17 @@ public partial class Yard
         return voice && ReadingMove()!=0;
 #else
         return false;
+#endif
+    }
+    // Mirrors the game state to the page, so browser checks read facts rather than pixels.
+    [System.Serializable] class Facts { public string mode; public int hp,rival,charge,cursor,tier,fps; public bool busy,scan; public string[] choices; }
+    string shared="";
+    void Share()
+    {
+#if UNITY_WEBGL && !UNITY_EDITOR
+        string mode=settings?"settings":briefing?"briefing":routes?"routes":bay?"bay":ready?"ready":choosing?"choosing":fight?"fight":"drive";
+        string json=JsonUtility.ToJson(new Facts{mode=mode,hp=hp,rival=enemyHp,charge=charge,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving,scan=scan,choices=Choices()});
+        if(json!=shared){shared=json;ShareState(json);}
 #endif
     }
     void SpeakChoice()

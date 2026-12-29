@@ -1,0 +1,6 @@
+Tests/node_modules/
+Tests/package-lock.json
+Unity/Assets/Resources/Salvage.bytes
+Unity/Assets/Yard.unity
+Unity/Assets/Steel.mat
+*.png.tmp
