@@ -5,46 +5,41 @@ using System.Collections.Generic;
 // Camera work, blow-by-blow staging and impact feedback.
 public partial class Yard
 {
-    enum Shot { Bay, Rival, Drive, Wreck, Ring, Clash }
+    enum Shot { Bay, Drive, Ring, Clash }
     Shot shot=(Shot)(-1);
     Vector3 lookAt;
-    float heading, trauma, lean;
-    bool closeUp;
+    float heading, trauma;
     MaterialPropertyBlock heat;
-    class Popup { public Vector3 at; public string text; public Color color; public float born; }
+    class Popup { public Vector3 at; public string text; public Color color; public float born; public int size=58; }
     readonly List<Popup> popups=new List<Popup>();
 
     void Follow()
     {
-        Shot want=briefing?Shot.Rival:bay?Shot.Bay:fight||choosing?(closeUp?Shot.Clash:Shot.Ring):ready?Shot.Wreck:Shot.Drive;
-        Vector3 pos,aim;float fov=38,pace=5,push=0,ap=.0052f;
-        if(want==Shot.Bay||want==Shot.Rival)
+        Shot want=stage==Stage.Drive?Shot.Drive:stage==Stage.Fight?(resolving?Shot.Clash:Shot.Ring):Shot.Bay;
+        var cam=eye.GetComponent<Camera>();
+        Vector3 pos,aim;float fov=38,pace=5,ap=.0052f;
+        // narrower screens open the lens so the whole lane still fits
+        float wide=Mathf.Clamp(2*Mathf.Atan(Mathf.Tan(19*Mathf.Deg2Rad)*1.778f/Mathf.Max(.5f,cam.aspect))*Mathf.Rad2Deg,38,64);
+        if(want==Shot.Bay)
         {
-            Transform actor=briefing?foe:hero;
-            if(!briefing){hero.rotation=Quaternion.identity;hero.position=home+Vector3.up*.225f;}
-            else {foe.position=FoeMark;foe.rotation=Quaternion.Euler(0,180,0);}
-            aim=actor.position+Vector3.up*1.22f;
-            pos=aim+Quaternion.Euler(0,briefing?200:turn+27,0)*new Vector3(0,.42f,6.1f);
+            hero.rotation=Quaternion.identity;hero.position=home+Vector3.up*.225f;
+            aim=hero.position+Vector3.up*1.22f;
+            pos=aim+Quaternion.Euler(0,turn+27,0)*new Vector3(0,.42f,6.1f);
             var side=Vector3.Cross(Vector3.up,(aim-pos).normalized);
             pos+=side*1.12f;aim+=side*1.12f;
-            pace=4;ap=.011f;push=-side.magnitude*0;
-            lens.focus=Vector3.Distance(pos,actor.position+Vector3.up*1.2f)-.5f;
+            pace=4;ap=.011f;
+            lens.focus=Vector3.Distance(pos,hero.position+Vector3.up*1.2f)-.5f;
         }
         else if(want==Shot.Ring)
         {
-            pos=new Vector3(.75f,2.25f,12.9f);aim=new Vector3(-.15f,1.18f,25);
-            lens.focus=11.2f;pace=4.5f;
+            pos=new Vector3(Lane.x,4.5f,7.1f);aim=new Vector3(Lane.x,1.75f,Lane.z);fov=wide-1;
+            lens.focus=17.6f;ap=.0035f;pace=3.6f;
         }
         else if(want==Shot.Clash)
         {
-            var mid=(hero.position+foe.position)/2;
-            pos=mid+new Vector3(6.7f,.95f,-.5f+lean*.8f);aim=mid+Vector3.up*.92f;fov=39;pace=7;
-            lens.focus=7;ap=.0075f;
-        }
-        else if(want==Shot.Wreck&&target>=0&&junk[target])
-        {
-            var mid=(hero.position+junk[target].position)/2;
-            pos=mid+hero.right*6f+Vector3.up*1.7f-hero.forward*3.1f;aim=mid+Vector3.up*.75f;lens.focus=6.4f;pace=3.2f;
+            float x=Mathf.Clamp(Spot(action).x,Lane.x-4.2f,Lane.x+4.2f);
+            pos=new Vector3(x+1.1f,2.5f,13.2f);aim=new Vector3(x,1.5f,Lane.z);fov=wide;
+            lens.focus=11.4f;ap=.0055f;pace=3.2f;
         }
         else
         {
@@ -55,13 +50,12 @@ public partial class Yard
             fov=46;lens.focus=7;pace=6;
         }
         lens.aperture=ap;
-        bool cut=shot<0||(want<Shot.Drive)!=(shot<Shot.Drive)||want==Shot.Rival!=(shot==Shot.Rival)||(want==Shot.Ring&&shot!=Shot.Clash&&shot!=Shot.Ring);
+        bool cut=shot<0||(want==Shot.Bay)!=(shot==Shot.Bay)||(want>=Shot.Ring)!=(shot>=Shot.Ring);
         if(cut)lens.fade=0;
         float k=cut?1:1-Mathf.Exp(-Time.deltaTime*pace);
-        var cam=eye.GetComponent<Camera>();
         if(cut){lookAt=aim;eye.position=pos;cam.fieldOfView=fov;steady=pos;}
         shot=want;
-        shade.focus=want==Shot.Ring||want==Shot.Clash?(hero.position+foe.position)/2:want==Shot.Rival?foe.position:hero.position;
+        shade.focus=want==Shot.Ring?Lane:want==Shot.Clash?new Vector3(aim.x,0,Lane.z):hero.position;
         steady=Vector3.Lerp(steady,pos,k);lookAt=Vector3.Lerp(lookAt,aim,k);
         cam.fieldOfView=Mathf.Lerp(cam.fieldOfView,fov,k);
         trauma=Mathf.MoveTowards(trauma,0,Time.deltaTime*1.9f);
@@ -87,7 +81,7 @@ public partial class Yard
         lens.flash=new Color(1,.6f,.3f)*(heavy?.10f:.06f);
         Burst(at,dir,heavy?130:80,heavy?1.2f:1);
         Kickup(victim.position,heavy?12:7,1.4f);
-        popups.Add(new Popup{at=at+Vector3.up*.55f,text="-"+amount,color=victim==hero?Alarm:Amber,born=Time.time});
+        popups.Add(new Popup{at=at+Vector3.up*.55f,text="-"+amount,color=victim==hero?Alarm:Color.white,born=Time.time});
         StartCoroutine(Shed(at,dir,heavy?9:5));
         StartCoroutine(Glare(at));
     }

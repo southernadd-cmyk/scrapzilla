@@ -1,61 +1,39 @@
 using System;
+using System.IO;
 using System.Linq;
-static void Check(bool ok){if(!ok) throw new Exception("Salvage regression");}
-var r=new Roster();
-Check(r.Pick()==12);
-int part=r.Smash(6);
-Check(part==166 && r.Smash(6)==-1);
-Check(r.Pick()==part);
-Check(r.Claim(false,part) && !r.Claim(false,part));
-Check(Roster.Fit(r.rival)[0]==part);
-Check(r.Claim(true,part) && !r.Claim(true,part));
-for(int i=0;i<30;i++) r.Smash(i);
-while(r.player.Count>0) Check(r.Claim(false,r.Pick()));
-Check(r.rival.Distinct().Count()==36 && r.Pick()==-1);
-Check(Roster.Damage(Roster.Fit(r.player))>0);
-Console.WriteLine("Ownership, rival selection, recovery and fallback passed.");
+using System.Text.Json;
 
-// Every sample exchange must come out exactly as the design rules say.
-int cases=0;
-foreach(var line in System.IO.File.ReadLines(System.IO.File.Exists("Tests/clashes.txt")?"Tests/clashes.txt":"clashes.txt"))
+// The game's rules must play every recorded turn exactly as the design does, event by event.
+var read=new JsonSerializerOptions{IncludeFields=true,IgnoreReadOnlyProperties=true};
+string Text(object o)=>JsonSerializer.Serialize(o,read);
+int turns=0,yards=0;
+foreach(var line in File.ReadLines(File.Exists("Tests/turns.txt")?"Tests/turns.txt":"turns.txt"))
 {
-    var v=line.Split(' ').Select(int.Parse).ToArray();
-    var b=new Bout{smash=v[0],rush=v[1],trade=1+v[2],stop=3+v[2],brace=v[3],slip=v[4]};
-    var n=b.Clash(new Bout.State{h=v[5],e=v[6],arm=v[7],leg=v[8],heat=v[9],up=v[10],last=v[11]},v[12],v[13]);
-    if(!new[]{n.h,n.e,n.arm,n.leg,n.heat,n.up,n.last,n.hit,n.took,n.read?1:0,n.burnt?1:0}.SequenceEqual(v.Skip(14)))throw new Exception("Rules differ: "+line);
-    cases++;
-}
-// Guard the balance: reading the rival must pay, mashing must not.
-var rng=new Random(5);
-double Wins(int[] mine,int wins,int mood,Func<Bout.State,int[],int> play)
-{
-    int won=0;const int N=3000;
-    for(int g=0;g<N;g++)
+    var t=JsonSerializer.Deserialize<Turn>(line,read);
+    void Same(string what,object got,object want){if(Text(got)!=Text(want))throw new Exception($"{what} differs after {turns} turns\n got {Text(got)}\nwant {Text(want)}\n{line}");}
+    if(t.parts!=null)
     {
-        var b=Bout.For(mine,new[]{23,24,25},wins);var s=b.Fresh();
-        while(s.h>0&&s.e>0){var t=Bout.Tell(mood,rng.NextDouble());s=b.Clash(s,play(s,t),Bout.Act(t,rng.NextDouble()));}
-        if(s.e<=0)won++;
+        Same("Parts",Brawl.Parts.Select(p=>new[]{p.id,p.name,p.from,p.does,p.two}),t.parts);
+        Same("Kinds",Brawl.Kinds.Select(k=>new[]{k.Key,k.Value.name,k.Value.hp.ToString(),k.Value.bite.ToString(),k.Value.from,k.Value.does}),t.kinds);
+        Same("Crews",Brawl.Crews.Select(c=>new[]{c.name,c.cast}),t.crews);
+        continue;
     }
-    return 100.0*won/N;
+    if(t.y!=null){long z=t.seed;Same("Yard",Brawl.Draw(t.n,t.crew,()=>(z=z*48271%2147483647)/2147483647.0),t.y);yards++;continue;}
+    var opts=Brawl.Options(t.s,t.kit,t.mk);
+    Same("Options",opts,t.opts);if(opts.Count<1||opts.Count>5)throw new Exception("Choices: "+opts.Count);
+    Same("Danger",t.s.foes.Select(f=>Brawl.Cells(t.s,f)),t.cells);
+    string was=Text(t.s);
+    var n=Brawl.Act(t.s,t.o,t.kit,t.mk);
+    Same("Events",n.log.Select(b=>string.Join(",",b.t,b.who,b.x,b.n,b.why)),t.log);
+    Same("Result",n,t.w);
+    Same("Ending",Brawl.Over(n)+Brawl.Met(n,t.deal),t.over+t.met);
+    var spots=n.foes.Select(f=>f.x).Append(n.hp>0?n.x:-9).ToArray();
+    if(spots.Distinct().Count()!=spots.Length)throw new Exception("Two robots in one space\n"+line);
+    Brawl.Act(t.s,t.o,t.kit,t.mk,true);
+    if(Text(t.s)!=was)throw new Exception("Looking ahead changed the fight");
+    turns++;
 }
-int Sensible(Bout.State s,int[] t)=>s.heat>=3?3:new[]{2,1,0}[Array.IndexOf(t,t.Max())];
-int[] first={10,11,12},best={16,17,18};
-for(int bout=0;bout<4;bout++)
-{
-    int mood=Bout.MoodOf(bout);
-    double sense=Wins(first,bout,mood,Sensible),mash=Wins(first,bout,mood,(s,t)=>rng.Next(4)),kit=Wins(best,bout,mood,Sensible);
-    Console.WriteLine($"Bout {bout+1} {Bout.Moods[mood]}: sensible {sense:0}%, mashing {mash:0}%, best parts {kit:0}%, one move {string.Join("/",Enumerable.Range(0,3).Select(m=>Wins(first,bout,mood,(s,t)=>m).ToString("0")))}%");
-    Check(sense>mash+30&&mash<45&&kit>=sense);
-}
-// No set of parts may bring back the one-button win.
-foreach(int a in new[]{0,3,6})foreach(int b in new[]{1,4,7})foreach(int c in new[]{2,5,8})
-{
-    int[] kit={a,b,c};double strike=0;
-    for(int bout=0;bout<4;bout++)
-    {
-        int mood=Bout.MoodOf(bout);double sense=Wins(kit,bout,mood,Sensible),only=Wins(kit,bout,mood,(s,t)=>0);
-        strike=Math.Max(strike,only);
-        if(sense<65||only>sense-25)throw new Exception($"Kit {a},{b},{c} bout {bout+1}: sensible {sense:0}%, only Strike {only:0}%");
-    }
-}
-Console.WriteLine(cases+" exchanges match the design.");
+if(turns<1500||yards<500)throw new Exception("Too few samples: "+turns+", "+yards);
+Console.WriteLine(yards+" yards and "+turns+" turns match the design, event by event.");
+
+class Turn { public string[][] parts,kinds,crews; public int[] kit,mk; public int[][] cells; public Brawl.State s,w; public Brawl.Option[] opts; public Brawl.Option o; public string[] log; public string over; public bool met; public Brawl.Yard y,deal; public long seed; public int n,crew; }

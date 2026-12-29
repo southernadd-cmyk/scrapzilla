@@ -10,20 +10,19 @@ public partial class Yard
     {
         float travel=Vector3.Distance(hero.position,previous);
         previous=hero.position;
-        if(modules==null)return;
-        bool driving=!bay&&!fight&&!ready&&travel>0&&travel<4;
+        if(modules==null||fitting>=0)return;
+        bool driving=stage==Stage.Drive&&travel>0&&travel<4;
         if(driving)odometer+=travel;
         float sway=Mathf.Sin(Time.time*2.3f);
         float spring=driving?Mathf.Sin(odometer*5):sway*.24f;
         for(int i=1;i<=3;i++)
         {
             var t=hero.GetChild(i);
-            var drive=ours[2]<0?3:new[]{2,0,1}[ours[2]%10/3];
-            t.localPosition=sockets[drive*4+i]+Vector3.up*(spring*.089f);
+            t.localPosition=sockets[heroDrive*4+i]+Vector3.up*(spring*.089f);
             if(i==1)t.localRotation=Quaternion.Euler(spring*3,sway*4,-spring*2);
             if(i==3)t.localRotation=Quaternion.Euler(-sway*6+spring*9,0,-spring*5);
         }
-        if(hit<=Time.time)
+        if(fitting<0)
             hero.GetChild(2).localRotation=Quaternion.Euler(sway*7-spring*12,2*sway,0);
     }
 
@@ -57,7 +56,7 @@ public partial class Yard
             tool.localRotation=Quaternion.Euler(Mathf.Lerp(-105,40,t*t),0,0);
             yield return null;
         }
-        note="Impact!  /  "+Roster.Names[target%9]+" recovered";
+        note=Brawl.Parts[run.finds[target-6]].name+" recovered";
         var contact=aim+Vector3.up*1.2f;
         // Fracture the machine casing along its seams before applying impulses.
         var shell=wreck.GetChild(0);

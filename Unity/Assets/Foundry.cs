@@ -5,51 +5,58 @@ using System.Collections.Generic;
 public partial class Yard
 {
     GameObject[] modules;
-    Vector3[] sockets=new Vector3[20];
+    Vector3[] sockets;
+    Texture2D[] liveries;
+    int[] offsets;
+    BinaryReader pack;
+    static readonly string[] Families={"Crusher","Ripper","Magnetron","Firestorm","Titan","Spin Cycle","Dead Air","Whistle","Haywire","Deep Six","Lunchbox","Roadkill","Cold Snap","Blackout","Dust Devil"};
     void LoadParts()
     {
-        var pack=Resources.Load<TextAsset>("Salvage");
-        if(!pack)return;
-        var cache=new GameObject[20];
-        using(var bin=new BinaryReader(new MemoryStream(pack.bytes)))
+        var file=Resources.Load<TextAsset>("Salvage");
+        if(!file)return;
+        pack=new BinaryReader(new MemoryStream(file.bytes));
+        Resources.UnloadAsset(file);
+        int count=pack.ReadInt32(),images=pack.ReadInt32();
+        offsets=new int[count+images];
+        for(int i=0;i<offsets.Length;i++)offsets[i]=pack.ReadInt32();
+        liveries=new Texture2D[images];sockets=new Vector3[count];
+        for(int i=0;i<count;i++){pack.BaseStream.Position=offsets[i];sockets[i]=new Vector3(-pack.ReadSingle(),pack.ReadSingle(),pack.ReadSingle());}
+        modules=new GameObject[count];
+    }
+    Texture2D Livery(int i)
+    {
+        if(liveries[i])return liveries[i];
+        pack.BaseStream.Position=offsets[modules.Length+i];
+        var t=new Texture2D(2,2,TextureFormat.RGBA32,true);
+        t.LoadImage(pack.ReadBytes(pack.ReadInt32()),false);
+        if(t.width%4==0&&t.height%4==0)t.Compress(false);
+        t.Apply(false,true);t.anisoLevel=6;
+        return liveries[i]=t;
+    }
+    GameObject Module(int i)
+    {
+        if(modules[i])return modules[i];
+        pack.BaseStream.Position=offsets[i]+12;
+        var part=new GameObject("Salvage module "+i);
+        part.SetActive(false);
+        var skins=new SortedDictionary<int,Shell>();
+        for(int n=pack.ReadInt32();n>0;n--)
         {
-        var liveries=new Texture2D[bin.ReadInt32()];
-        for(int i=0;i<liveries.Length;i++)
-        {
-            var t=new Texture2D(2,2,TextureFormat.RGBA32,true);
-            t.LoadImage(bin.ReadBytes(bin.ReadInt32()),false);
-            if(t.width%4==0&&t.height%4==0)t.Compress(false);
-            t.Apply(false,true);t.anisoLevel=6;
-            liveries[i]=t;
+            var tint=new Color(pack.ReadSingle(),pack.ReadSingle(),pack.ReadSingle());
+            float metal=pack.ReadSingle(),rough=pack.ReadSingle();
+            int skin=pack.ReadInt32();
+            if(!skins.TryGetValue(skin,out var shell))skins[skin]=shell=new Shell();
+            int count=pack.ReadInt32();
+            float far=pack.ReadSingle()/32767,wide=pack.ReadSingle()/32767;
+            var vs=new Vector3[count];var uv=new Vector2[count];
+            for(int v=0;v<count;v++)vs[v]=new Vector3(pack.ReadInt16()*far,pack.ReadInt16()*far,pack.ReadInt16()*far);
+            for(int v=0;v<count;v++)uv[v]=new Vector2(pack.ReadInt16()*wide,pack.ReadInt16()*wide);
+            var ix=new int[pack.ReadInt32()];
+            for(int j=0;j<ix.Length;j++)ix[j]=pack.ReadUInt16();
+            Forge(shell,vs,uv,ix,new Vector4(tint.r,tint.g,tint.b,Mathf.Clamp(1-rough*.62f,.34f,.8f)),Mathf.Clamp(metal,.12f,.92f),skin<0?.38f:.52f);
         }
-        for(int i=0;i<20;i++)
-        {
-            sockets[i]=new Vector3(-bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle());
-            var part=cache[i]=new GameObject("Salvage module "+i);
-            part.SetActive(false);
-            var skins=new SortedDictionary<int,Shell>();
-            for(int n=bin.ReadInt32();n>0;n--)
-            {
-                var tint=new Color(bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle());
-                float metal=bin.ReadSingle(),rough=bin.ReadSingle();
-                int skin=bin.ReadInt32();
-                if(!skins.TryGetValue(skin,out var shell))skins[skin]=shell=new Shell();
-                int count=bin.ReadInt32();
-                var vs=new Vector3[count];
-                var uv=new Vector2[count];
-                for(int v=0;v<count;v++)
-                {
-                    vs[v]=new Vector3(bin.ReadSingle(),bin.ReadSingle(),bin.ReadSingle());
-                    uv[v]=new Vector2(bin.ReadSingle(),bin.ReadSingle());
-                }
-                var ix=new int[bin.ReadInt32()];
-                for(int j=0;j<ix.Length;j++)ix[j]=bin.ReadInt32();
-                Forge(shell,vs,uv,ix,new Vector4(tint.r,tint.g,tint.b,Mathf.Clamp(1-rough*.62f,.34f,.8f)),Mathf.Clamp(metal,.12f,.92f),skin<0?.38f:.52f);
-            }
-            Weld(part,skins,liveries);
-        }
-        }
-        modules=cache;
+        Weld(part,skins);
+        return modules[i]=part;
     }
     class Shell
     {
@@ -57,7 +64,7 @@ public partial class Yard
         public readonly List<Vector4> edge=new List<Vector4>(), tint=new List<Vector4>();
     }
     // One mesh per moving part, one submesh per livery, and a last one spanning them all for the shadow.
-    void Weld(GameObject part,SortedDictionary<int,Shell> skins,Texture2D[] liveries)
+    void Weld(GameObject part,SortedDictionary<int,Shell> skins)
     {
         var all=new Shell();var coats=new List<Material>();var spans=new List<Vector2Int>();
         foreach(var pair in skins)
@@ -65,7 +72,7 @@ public partial class Yard
             var s=pair.Value;spans.Add(new Vector2Int(all.p.Count,s.p.Count));
             all.p.AddRange(s.p);all.n.AddRange(s.n);all.uv.AddRange(s.uv);all.edge.AddRange(s.edge);all.tint.AddRange(s.tint);
             var m=Coat(Color.white,.3f,.55f,.5f);m.SetFloat("_Edges",1);
-            if(pair.Key>=0)m.mainTexture=liveries[pair.Key];
+            if(pair.Key>=0)m.mainTexture=Livery(pair.Key);
             coats.Add(m);
         }
         spans.Add(new Vector2Int(0,all.p.Count));
@@ -129,21 +136,33 @@ public partial class Yard
             shell.uv.Add(new Vector3(U[k].x,U[k].y,wear));shell.edge.Add(new Vector4(D[k].x,D[k].y,D[k].z,metal));shell.tint.Add(tint);
         }
     }
-    Transform Assemble(int[] kit,bool boss)
+    static int Family(int part)=>System.Array.IndexOf(Families,Brawl.Parts[part].from);
+    int heroDrive;
+    // Your robot: every fitted part is the part you see.
+    Transform Rig(int[] kit,float size)
     {
-        if(modules==null)return Bot(kit,boss);
-        int Family(int slot,int a,int b,int c)=>kit[slot]<0?3:new[]{a,b,c}[kit[slot]%10/3];
-        int drive=Family(2,2,0,1);
-        int[] parts={drive,Family(1,0,1,4),Family(0,0,4,1),boss?4:0};
-        var root=new GameObject(boss?"Compactor":"Crusher").transform;
+        heroDrive=Family(kit[2]);
+        return Assemble("Scrapzilla",heroDrive,Family(kit[1]),Family(kit[0]),Family(kit[1])==4?0:Family(kit[1]),size);
+    }
+    // A rival: its own body, wearing the part you could win from it.
+    Transform Rival(string kind,int part)
+    {
+        int own=System.Array.IndexOf(Families,Brawl.Kinds[kind].from),slot=Brawl.Parts[part].slot,worn=Family(part);
+        return Assemble(Brawl.Kinds[kind].name,slot==2?worn:own,slot==1?worn:own,slot==0?worn:own,own,kind=="K"?1.02f:kind=="B"?.88f:kind=="X"?.64f:.76f);
+    }
+    Transform Assemble(string name,int drive,int hull,int tool,int arm,float size)
+    {
+        if(modules==null)return Bot(name);
+        var root=new GameObject(name).transform;
+        int[] from={drive,hull,tool,arm};
         for(int i=0;i<4;i++)
         {
-            var obj=Instantiate(modules[parts[i]*4+i],root,false);
+            var obj=Instantiate(Module(from[i]*4+i),root,false);
             obj.transform.localPosition=sockets[drive*4+i];
             if(i==2)obj.name="Tool";
             obj.SetActive(true);
         }
-        root.localScale=Vector3.one*(boss?.92f:.86f);
+        root.localScale=Vector3.one*size;
         return root;
     }
 }

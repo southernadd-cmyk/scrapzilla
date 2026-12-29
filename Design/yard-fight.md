@@ -1,0 +1,92 @@
+# The yard fight and the garage
+
+Rules: `yard.mjs`, and the same rules in C# in `Unity/Assets/Brawl.cs`. `Tests/turns.mjs` records turns from the first and `Tests/Program.cs` replays them in the second.
+Tests: `parts.mjs` (is every part useful?) and `garage.mjs` (does switching gear pay?).
+
+## The fight
+- One line of nine spaces: you, up to three rivals, and two hazards.
+- You choose a **place**, not a menu item. Five choices at most, and nothing is timed.
+- Rivals mark exactly where they will strike. They hit whatever is there, including each other.
+- Highlight a choice and the spaces that will then be hit turn red.
+
+## The 27 parts
+The weapon is what you do to a rival. The hull is what bracing does. The drive is how you move. A second copy makes a part Mk 2.
+
+| Slot | Part | What it does | Mk 2 | Does best against |
+|---|---|---|---|---|
+| Weapon | Excavator | Hits 1 and knocks a rival 3 spaces | hits 2 | Magnets |
+| Weapon | Hydraulic claw | Hooks far rivals, throws near ones over you | throws hit 1 | Live wires |
+| Weapon | Disc saw | Cuts for 3, does not move them | cuts for 4 | Chargers |
+| Weapon | Magnet | Drags any far rival 2 spaces closer | and hits 1 | Live wires |
+| Weapon | Burner | Burns everyone within 3 spaces for 1 | burns for 2 | Bombers |
+| Weapon | Scrubber drum | Hits 1 and spins a rival to face away | hits 2 | Smashers |
+| Weapon | Harpoon | Spears a far rival for 2, then reloads | spears for 3 | Bombers |
+| Weapon | Frying pan | Hits 1 and stuns: it misses a turn | hits 2 | All sorts |
+| Weapon | Hay fork | Stabs 2 deep, and whoever is behind | stabs for 3 | Bombers |
+| Hull | Truck grille | Blocks 1 and bounces 2 back | bounces 3 | Throwers |
+| Hull | Steam boiler | Blocks 1, blasts both sides away for 1 | blasts for 2 | Smashers |
+| Hull | Roll cage | Blocks everything, then rests | 1 more health | Chargers |
+| Hull | Washing machine | Blocks 1, spins both sides to face away | and hits 1 | Smashers |
+| Hull | Television | Every rival loses its aim, then rests | rests less | Bombers |
+| Hull | Fridge | Blocks 1, freezes both sides for a turn | freezes for 2 | Chargers |
+| Hull | Toaster | Blocks 1 and repairs 1, then rests | rests less | Live wires |
+| Hull | Transformer | Blocks 1, next hit does 2 more | 3 more | Bombers |
+| Hull | Vacuum | Blocks 1, sucks in the nearest each side | and hits 1 | Throwers |
+| Drive | Six wheels | Rolls 2 spaces at a time | and rams for 1 | All sorts |
+| Drive | Tracks | Bulldozes a rival 1 space for 1 | for 2 | Smashers |
+| Drive | Spider legs | Swaps places with a rival, then rests | and hits 1 | Magnets |
+| Drive | Walker legs | Leaps over a rival to the space behind | and hits 1 | All sorts |
+| Drive | Road roller | Driving up to a rival hits 1 | hits 2 | Smashers |
+| Drive | Cowcatcher | Drives until it hits something, for 2 | for 3 | Throwers |
+| Drive | Skis | Blocks 1 whenever you move | blocks 2 | All sorts |
+| Drive | Tractor | Rolls 2, towing a rival behind you for 1 | for 2 | Bombers |
+| Drive | Insulated legs | Yard hazards never hurt you | 1 more health | All sorts |
+
+"Does best against" is the crew where the part most beats the average part (40 fights per crew, third yard, other gear random). Parts win between 40% and 70% of those fights overall.
+
+## The rivals
+| Rival | Health | Hits for | What it does |
+|---|---|---|---|
+| Bruiser | 5 | 4 | Smashes the space in front |
+| Ripper | 3 | 2 | Charges until it hits someone |
+| Lobber | 2 | 2 | Lobs at where you stood |
+| Shield | 3 | 2 | Nothing hurts it from the front |
+| Whistle | 4 | 3 | Charges hard, then needs a rest |
+| Magnetron | 3 | 1 | Drags you 2 spaces closer |
+| Dust Devil | 3 | 1 | Blows you 2 spaces away |
+| Mender | 2 | 0 | Repairs the others |
+| Toaster | 1 | 3 | Blows up both sides, even when wrecked |
+| Blackout | 4 | 2 | Zaps the spaces 2 away |
+| Compactor | 9 | 4 | The boss: smashes 2 spaces deep |
+| Fuel drum | 1 | 2 | Blows up both sides when hit |
+
+Crews: Smashers (Bruiser, Shield, Ripper); Chargers (Ripper, Whistle, Bruiser); Throwers (Lobber, Dust Devil, Bruiser); All sorts (Bruiser, Ripper, Lobber, Shield); Menders (Mender, Bruiser, Shield, Ripper); Bombers (Toaster, Lobber, Bruiser); Magnets (Magnetron, Whistle, Shield); Live wires (Blackout, Lobber, Toaster). The last four appear from yard 3.
+
+## The hazards
+- Crusher: slams every 4 turns
+- Oil: anyone who lands on it slides on
+- Live wire: hurts whoever ends a turn there
+- Fuel drums: blow up when hit
+- Belt: carries everyone along each turn
+- Open ends: shove rivals off
+
+The first yard always has the crusher. Later yards draw two.
+
+## Contracts
+Each yard offers a bonus part for one of these: take 2 damage or less; finish quickly; lose 2 rivals to the yard; make rivals wreck 2 of their own.
+
+## The run
+1. Smash one of three wrecks for its part.
+2. In the garage, see who and what is in the yard and set your gear.
+3. Every rival visibly carries a part. **Wreck it and the part is yours. Crush it or shove it off the end and the part is gone.** Crushing one repairs 1.
+4. Choose the next of five yards by who and what is in it.
+5. If you lose, face the same yard again with different gear.
+
+## Does the garage matter?
+Everyone here fights equally well, looking two turns ahead. Only their gear choices differ. 70 runs each, one life.
+
+| Garage habit | Clears all five yards | Yards cleared on average |
+|---|---|---|
+| Never changes gear | 6% | 1.5 |
+| Changes at random | 4% | 1.6 |
+| Matches gear to the yard | 31% | 2.7 |

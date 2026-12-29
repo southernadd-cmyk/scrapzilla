@@ -1,96 +1,123 @@
 using UnityEngine;
+using System.Collections.Generic;
 using System.Linq;
 
+// The run: break a wreck, fit your gear, fight five yards, choosing the road between each.
 public partial class Yard : MonoBehaviour
 {
-    const string Key="scrapzilla.yard.1";
-    Roster data;
-    Transform eye, hero, foe;
-    Transform[] junk=new Transform[30];
-    int[] ours, theirs;
-    int cursor, page, target=-1;
-    bool fight, choosing, scan=true;
-    float next, hit, swing;
-    float shownHero, shownRival, barHero, barRival;
-    string note="Salvage stronger parts, then beat Compactor to win the cup.";
-    Vector3 home=new Vector3(0,0,-24);
+    const string Key="scrapzilla.yard.2";
+    enum Stage { Wreck, Garage, Road, Lost, Champion, Drive, Fight }
+    [System.Serializable] class Run
+    {
+        public int stage,n=1,wins,losses;
+        public List<int> bag=new List<int>(),finds=new List<int>();
+        public int[] kit;
+        public Brawl.Yard yard;
+        public List<Brawl.Yard> roads=new List<Brawl.Yard>();
+    }
+    Run run;
+    Stage stage;
+    Transform eye, hero;
+    readonly Transform[] junk=new Transform[30];
+    int cursor, target=-1;
+    bool scan=true;
+    float next, turn;
+    string note="";
+    static readonly Vector3 home=new Vector3(0,0,-24);
+    static readonly string[] Slots={"Weapon","Hull","Drive"};
+
     void Start()
     {
         useGUILayout=false;
-        data=PlayerPrefs.HasKey(Key)?JsonUtility.FromJson<Roster>(PlayerPrefs.GetString(Key)):new Roster();
-        Roster.Names[0]="Hydraulic claw";
-        Roster.Names[1]="Truck grille";
-        Roster.Names[2]="Six wheels";
-        Roster.Names[3]="Excavator";
-        Roster.Names[8]="Spider legs";
-        Roster.Names[7]="Roll cage";
         scan=PlayerPrefs.GetInt("autoScan",1)==1;
         pace=PlayerPrefs.GetInt("scanPace",0);
         voice=PlayerPrefs.GetInt("readMoves",1)==1;
         BuildYard();
         LoadParts();
-        // Put the first upgrade of each class within a short drive of spawn.
-        for(int k=0;k<3;k++)
-        {
-            if(junk[6+k])junk[6+k].position=new Vector3((k-1)*9,0,-14);
-            if(junk[9+k])junk[9+k].position=new Vector3(8+k*9,0,-7);
-        }
-        ResetBots();
+        BuildLane();
+        if(PlayerPrefs.HasKey(Key))run=JsonUtility.FromJson<Run>(PlayerPrefs.GetString(Key));
+        if(run==null||run.kit==null||run.kit.Length!=3||run.yard==null||run.yard.kinds.Count==0)Fresh();
+        else{stage=(Stage)run.stage;note=stage==Stage.Garage?"Welcome back. Fit your gear for yard "+run.n+".":"Welcome back.";}
+        Refit();
         Follow();
         shade.Refresh();
     }
     void Save()
     {
-        PlayerPrefs.SetString(Key,JsonUtility.ToJson(data));
+        run.stage=(int)stage;
+        PlayerPrefs.SetString(Key,JsonUtility.ToJson(run));
         PlayerPrefs.Save();
     }
-    void ResetBots()
+    static double Roll()=>Mathf.Min(Random.value,.999999f);
+    static int Dice(int n)=>(int)(Roll()*n);
+    void Fresh()
+    {
+        run=new Run{bag=new List<int>(Brawl.Start),kit=Brawl.Start,yard=Brawl.Draw(1,Dice(4),Roll),wins=run?.wins??0,losses=run?.losses??0};
+        // One wreck of each kind, never something already fitted.
+        for(int k=0;k<3;k++)
+        {
+            var pool=Enumerable.Range(0,Brawl.Parts.Length).Where(i=>Brawl.Parts[i].slot==k&&!run.bag.Contains(i)).ToArray();
+            run.finds.Add(pool[Dice(pool.Length)]);
+        }
+        for(int i=6;i<9;i++)if(!junk[i])Wreck(i);
+        shade.Refresh();
+        stage=Stage.Wreck;note="Three wrecks, one part each. Pick the one to break open.";
+        Refit();Save();
+    }
+    int Mk(int part)=>run.bag.Count(p=>p==part)>1?2:1;
+    int[] Marks=>run.kit.Select(Mk).ToArray();
+    int[] Owned(int slot)=>run.bag.Distinct().Where(p=>Brawl.Parts[p].slot==slot).OrderBy(p=>p).ToArray();
+    string Title(int part)=>Brawl.Parts[part].name+(Mk(part)>1?" Mk 2":"");
+    void Refit()
     {
         if(hero)Destroy(hero.gameObject);
-        if(foe)Destroy(foe.gameObject);
-        ours=Roster.Fit(data.player);
-        theirs=Roster.Fit(data.rival);
-        hero=Assemble(ours,false);
-        foe=Assemble(theirs,true);
-        shade.Track(hero);shade.Track(foe);
-        hero.position=home;
-        next=Time.time+Delay;
-        foe.position=FoeMark;hero.rotation=Quaternion.identity;
-        foe.rotation=Quaternion.Euler(0,180,0);
-        rules=Bout.For(ours,theirs,data.wins);mood=Bout.MoodOf(data.wins+data.losses);st=rules.Fresh();
-        shownHero=barHero=st.h;shownRival=barRival=st.e;
-        fight=choosing=false;
-        target=-1;
-        cursor=page=0;
-        Save();
+        fitting=-1;
+        hero=Rig(run.kit,.8f);
+        shade.Track(hero);
+        hero.position=home;hero.rotation=Quaternion.identity;previous=home;
+        Rewind();
     }
-    bool bay=true, routes, ready, briefing;
-    float turn;
-    string[] lanes={"Tool shed","Body shop","Tyre dump"};
-    int Nearest(int slot)=>Enumerable.Range(0,30).Where(i=>junk[i]!=null && i%3==slot)
-        .OrderByDescending(i=>Roster.Power(i%9)>Roster.Power(ours[slot])).ThenBy(i=>Vector3.Distance(hero.position,junk[i].position)).DefaultIfEmpty(-1).First();
-    string Offer(int slot)
-    {
-        int i=Nearest(slot);
-        return i<0?"Cleared":Roster.Names[i%9]+"    "+Roster.Power(i%9)+(Roster.Power(i%9)>Roster.Power(ours[slot])?"  UP":"");
-    }
-    string Label(int id)=>id<0?"Spare":Roster.Names[id%10]+" #"+id;
+    void Rewind(){cursor=0;next=Time.time+Delay;spoken="";}
+    bool Bay=>stage<Stage.Drive;
+
+    static readonly Dictionary<string,string> Acts=new Dictionary<string,string>{{"drive","Drive"},{"knock","Knock"},{"cut","Cut"},{"burn","Burn"},{"spin","Spin"},{"stun","Stun"},{"stab","Stab"},{"punch","Punch"},
+        {"throw","Throw"},{"push","Push"},{"swap","Swap"},{"leap","Leap"},{"hook","Hook"},{"pull","Pull"},{"spear","Spear"},
+        {"grille","Brace"},{"boiler","Blast"},{"cage","Brace"},{"washer","Spin both"},{"telly","Dazzle"},{"fridge","Freeze"},{"toaster","Repair"},{"battery","Charge"},{"vacuum","Suck in"}};
+    string Verb(Brawl.Option o)=>o.d!=0?Acts[o.act]:Resting?"Wait":Acts[Brawl.Parts[run.kit[1]].id];
+    bool Resting=>st.body>1&&(Brawl.Parts[run.kit[1]].id=="cage"||Brawl.Parts[run.kit[1]].id=="telly");
     string[] Choices()
     {
-        if(settings)return new[]{scan?"Use 2 switches":"Use 1 switch","Scan "+Delay+"s",voice?"Speech off":"Speech on","Free drive","Back"};
-        if(briefing)return new[]{"Start bout","Back to bay"};
-        if(routes)return new[]{lanes[0],lanes[1],lanes[2],"Back"};
-        if(bay)return new[]{"Salvage run","Enter cup","Rotate 45°","Controls"};
-        if(ready)return new[]{"Smash wreck","Leave"};
-        if(choosing)return Prizes().Skip(page*3).Take(3).Select(Label)
-            .Concat(Prizes().Count>3?new[]{"More"}:new string[0]).ToArray();
-        if(fight)return Bout.Moves;
-        return new[]{"Routes","Garage","Controls"};
+        if(settings)return new[]{scan?"Use 2 switches":"Use 1 switch","Scan "+Delay+"s",voice?"Speech off":"Speech on","New run","Back"};
+        switch(stage)
+        {
+            case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
+            case Stage.Garage:return new[]{Slots[0],Slots[1],Slots[2],"Start yard","Controls"};
+            case Stage.Road:return new[]{"Left road","Right road","Controls"};
+            case Stage.Lost:return new[]{"Try again","New run","Controls"};
+            case Stage.Champion:return new[]{"New run","Controls"};
+            case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).ToArray();
+        }
+        return new[]{"Driving"};
+    }
+    // What the highlighted choice means, in one or two short lines.
+    string[] Detail(int n)
+    {
+        if(settings||stage==Stage.Drive)return new[]{""};
+        if(stage==Stage.Wreck&&n<3)return new[]{Brawl.Parts[run.finds[n]].does};
+        if(stage==Stage.Garage&&n<3)
+        {
+            int p=run.kit[n],spare=Owned(n).Length-1;
+            return new[]{Title(p),spare>0?spare+(spare==1?" other to try":" others to try"):"No others yet"};
+        }
+        if(stage==Stage.Garage&&n==3)return new[]{"Yard "+run.n+" of "+Brawl.Yards,Brawl.Crews[run.yard.crew].name};
+        if(stage==Stage.Road&&n<2)return new[]{Brawl.Crews[run.roads[n].crew].name};
+        if(stage==Stage.Fight)return new[]{Meaning(options[n]),Result(options[n])};
+        return new[]{""};
     }
     void Choose(int n)
     {
-        if(smashing||resolving)return;
-        spoken="";
+        if(smashing||resolving||n>=Choices().Length)return;
+        string pick=Choices()[n];
 #if UNITY_WEBGL && !UNITY_EDITOR
         if(voice)SayMove("");
 #endif
@@ -99,136 +126,101 @@ public partial class Yard : MonoBehaviour
             if(n==0)scan=!scan;
             if(n==1)pace=(pace+1)%5;
             if(n==2)voice=!voice;
-            if(n==3){bay=false;note="Use Routes for assisted travel";}
             if(n>=3)settings=false;
             PlayerPrefs.SetInt("autoScan",scan?1:0);
             PlayerPrefs.SetInt("scanPace",pace);
             PlayerPrefs.SetInt("readMoves",voice?1:0);
             PlayerPrefs.Save();
-            cursor=0;next=Time.time+Delay;return;
-        }
-        next=Time.time+Delay;
-        cursor=0;
-        if(briefing)
-        {
-            briefing=false;turn=0;
-            if(n==0)
-            {
-                hero.position=HeroMark;foe.position=FoeMark;
-                hero.rotation=Quaternion.LookRotation(FoeMark-HeroMark);
-                foe.rotation=Quaternion.LookRotation(HeroMark-FoeMark);
-                bay=false;target=-1;fight=true;
-                st=rules.Fresh();round=0;act=-1;Read();
-                note="Slip beats smash. Brace beats rush. Strike beats wind up.";
-            } 
+            Rewind();
+            if(n==3)Fresh();
             return;
         }
-        if(routes)
+        if(pick=="Controls"){settings=true;Rewind();return;}
+        if(pick=="New run"){Fresh();return;}
+        switch(stage)
         {
-            if(n==3){routes=false;return;}
-            int dest=Nearest(n);
-            if(dest<0)return;
-            routes=bay=false;target=dest;
-            note=lanes[n]+"  /  "+Offer(n);
-            return;
+            case Stage.Wreck:
+                target=6+n;stage=Stage.Drive;note="Driving to the wreck";Rewind();
+                return;
+            case Stage.Garage:
+                if(n==3){Rewind();Enter();return;}
+                var have=Owned(n);int now=System.Array.IndexOf(have,run.kit[n]);
+                run.kit[n]=have[(now+1)%have.Length];
+                note=have.Length>1?Title(run.kit[n])+" fitted. "+Brawl.Parts[run.kit[n]].does+".":"That's your only "+Slots[n].ToLower()+". Wreck rivals to win more.";
+                Refit();cursor=n;Save();
+                if(have.Length>1)StartCoroutine(Fit(n));
+                return;
+            case Stage.Road:
+                run.yard=run.roads[n];run.roads.Clear();stage=Stage.Garage;
+                note="Fit your gear for the "+Brawl.Crews[run.yard.crew].name+".";
+                Rewind();Save();
+                return;
+            case Stage.Lost:
+                stage=Stage.Garage;note="Same yard, same rivals. Try different gear.";
+                Rewind();Save();
+                return;
+            case Stage.Fight:
+                cursor=n;StartCoroutine(Turn(options[n]));
+                return;
         }
-        if(bay)
-        {
-            if(n==0)routes=true;
-            if(n==1){briefing=true;foe.rotation=Quaternion.identity;}
-            if(n==2)turn+=45;
-            if(n==3)settings=true;
-            return;
-        }
-        if(ready)
-        {
-            ready=false;
-            if(n==1){target=-1;bay=routes=true;return;}
-            StartCoroutine(SmashSequence());
-            return;
-        }
-        if(choosing)
-        {
-            int index=page*3+n;
-            var prizes=Prizes();
-            if(index>=prizes.Count){page=(page+1)%((prizes.Count+2)/3);cursor=0;return;}
-            int part=prizes[index];
-            data.Claim(true,part);
-            note="Cup won! Claimed "+Label(part);bay=true;
-            ResetBots();
-            return;
-        }
-        if(!fight)
-        {
-            if(n==2){bay=settings=true;target=-1;return;}
-            target=-1;bay=true;routes=n==0;
-            return;
-        }
-        StartCoroutine(Exchange(n));
     }
     void BreakWreck()
     {
-        var p=junk[target];
-                    Destroy(p.gameObject);
-                    junk[target]=null;shade.Refresh();
-                    home=new Vector3(0,0,-24);
-                    int item=data.Smash(target);
-                    int gain=Roster.Power(item)-Roster.Power(ours[Roster.Slot(item)]);
-                    note=Roster.Names[item%10]+(gain>0?" fitted  +"+gain+" power":" stored in garage");
-                    bay=true;turn=0;
-                    ResetBots();
-                    hit=Time.time+.85f;
+        int part=run.finds[target-6];
+        Destroy(junk[target].gameObject);junk[target]=null;shade.Refresh();target=-1;
+        run.bag.Add(part);run.kit[Brawl.Parts[part].slot]=part;
+        stage=Stage.Garage;turn=0;
+        note=Brawl.Parts[part].name+" fitted. "+Brawl.Parts[part].does+".";
+        Refit();Save();
+        StartCoroutine(Fit(Brawl.Parts[part].slot));
     }
-    void Explore()
+    // After a yard: bank the parts, settle the contract, open the next two roads.
+    void Finish()
     {
-        int Axis(KeyCode a, KeyCode b) => Input.GetKey(a)||Input.GetKey(b)?1:0;
-        var dir=new Vector3(Axis(KeyCode.RightArrow,KeyCode.D)-Axis(KeyCode.LeftArrow,KeyCode.A),
-            0,Axis(KeyCode.UpArrow,KeyCode.W)-Axis(KeyCode.DownArrow,KeyCode.S));
-        // Steering follows the view, so up always means away from the camera.
-        dir=Quaternion.Euler(0,heading,0)*dir;
-        if(dir.sqrMagnitude>0)target=-1;
-        if(target<0)
+        bool won=Brawl.Over(st)=="won";
+        ClearLane();
+        if(!won)
         {
-            for(int i=0;i<30;i++)if(junk[i] && Vector3.Distance(hero.position,junk[i].position)<2.5f){target=i;break;}
+            run.losses++;stage=Stage.Lost;
+            note="Wrecked in yard "+run.n+". You keep your gear.";
+            Refit();Save();return;
         }
-        if(target>=0)
+        run.wins++;run.bag.AddRange(st.got);
+        string gained=st.got.Count==0?"No parts won":"Won "+string.Join(", ",st.got.Select(p=>Brawl.Parts[p].name));
+        if(Brawl.Met(st,run.yard)){int extra=Dice(Brawl.Parts.Length);run.bag.Add(extra);gained+=". Contract bonus: "+Brawl.Parts[extra].name;}
+        note=gained+".";
+        if(run.n>=Brawl.Yards){stage=Stage.Champion;note="Five yards cleared. The breaker's yard is yours!";}
+        else
         {
-            var goal=junk[target].position;
-            dir=goal-hero.position;
-            if(dir.magnitude<2.7f)
-            {
-                if(dir.sqrMagnitude>.01f)hero.forward=dir.normalized;
-                ready=true;cursor=0;next=Time.time+Delay;
-                note=Roster.Names[target%9]+" inside. Break it open?";
-                return;
-            }
+            run.n++;stage=Stage.Road;run.roads.Clear();
+            int crews=run.n<3?4:Brawl.Crews.Length,a=Dice(crews),b=(a+1+Dice(crews-1))%crews;
+            run.roads.Add(Brawl.Draw(run.n,a,Roll));run.roads.Add(Brawl.Draw(run.n,b,Roll));
         }
-        if(dir.sqrMagnitude>0)
-        {
-            hero.rotation=Quaternion.RotateTowards(hero.rotation,Quaternion.LookRotation(dir.normalized),Time.deltaTime*230);
-            float travel=Roster.Speed(ours)*Time.deltaTime;
-            var pos=hero.position+dir.normalized*(target>=0?Mathf.Min(dir.magnitude,travel):travel);
-            hero.position=new Vector3(Mathf.Clamp(pos.x,-31,31),0,Mathf.Clamp(pos.z,-31,31));
-        }
+        Refit();Save();
+    }
+    void Approach()
+    {
+        var goal=junk[target].position;var dir=goal-hero.position;
+        if(dir.magnitude<2.7f){hero.forward=dir.normalized;StartCoroutine(SmashSequence());return;}
+        hero.rotation=Quaternion.RotateTowards(hero.rotation,Quaternion.LookRotation(dir.normalized),Time.deltaTime*230);
+        hero.position+=dir.normalized*Mathf.Min(dir.magnitude,5.4f*Time.deltaTime);
     }
     void Update()
     {
         Share();
-        if(smashing||resolving)return;
-        int count=Choices().Length;
-        if(cursor>=count)cursor=0;
-        bool step=Input.GetKeyDown(KeyCode.Space);
-        bool select=Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter);
-        if(select){Choose(cursor);return;}
-        if(step||(scan&&!Reading()&&Time.time>=next))
-        {cursor=(cursor+1)%count;next=Time.time+Delay;}
-        if(Reading())next=Time.time+Delay;
-        if(!fight&&!choosing&&!bay&&!ready)Explore();
-        SpeakChoice();
-        hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
-        foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
-        Motion();
-        if(fight){Pose();Strain();}
+        if(smashing)return;
+        if(!resolving&&stage!=Stage.Drive)
+        {
+            int count=Choices().Length;
+            if(cursor>=count)cursor=0;
+            if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)){Choose(cursor);return;}
+            if(Input.GetKeyDown(KeyCode.Space)||(scan&&!Reading()&&Time.time>=next)){cursor=(cursor+1)%count;next=Time.time+Delay;}
+            if(Reading())next=Time.time+Delay;
+            SpeakChoice();
+        }
+        if(stage==Stage.Drive)Approach();
+        if(smashing)return;
+        if(stage==Stage.Fight)Idle();else Motion();
         Breathe();
         Follow();
     }
