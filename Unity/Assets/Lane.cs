@@ -292,7 +292,7 @@ public partial class Yard
             before=b.t;
             // Count what the yard, the rivals and Overdrive did to them, rather than your own direct hits.
             if(b.t=="hurt"&&b.who!=Brawl.Me&&b.who<90&&"bump crush foe boom wire over".Contains(b.why)&&++chain>1)
-                Say(Spot(Mathf.Clamp(b.x,1,7))+Vector3.up*3.5f,"CHAIN x"+chain,Amber,30+6*Mathf.Min(chain,5));
+                Say(Spot(Mathf.Clamp(b.x,1,7))+Vector3.up*4.2f,"CHAIN x"+chain,Amber,30+6*Mathf.Min(chain,5));
             yield return StartCoroutine(Show(b,n));
         }
         if(before=="ride")yield return Beat(.42f);
