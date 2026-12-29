@@ -198,9 +198,9 @@ public partial class Yard
         {
             Fighter(true,w,"CRUSHER",Mathf.RoundToInt(shownHero),rules.hull,barHero,Phosphor);
             Fighter(false,w,"COMPACTOR  /  "+Bout.Moods[mood].ToUpper(),Mathf.RoundToInt(shownRival),rules.foe,barRival,Amber);
-            float pw=470,px=w/2-pw/2;
-            Plate(px,14,pw,62,Fade(Ink,.74f),Fade(resolving?Phosphor:Alarm,.8f));
-            Line(px,14,pw,resolving?"EXCHANGE":st.up>0?"BOOSTED! WHAT WILL IT DO?":"WHAT WILL IT DO?",16,resolving?Phosphor:Alarm,0,false);
+            float pw=384,px=w/2-pw/2;
+            Plate(px,10,pw,72,Fade(Ink,.74f),Fade(resolving?Phosphor:Alarm,.8f));
+            Line(px,9,pw,resolving?"EXCHANGE":st.up>0?"BOOSTED! WHAT WILL IT DO?":"WHAT WILL IT DO?",16,resolving?Phosphor:Alarm,0,false);
             if(resolving)Line(px+10,38,pw-20,note,24,Color.white,0);
             else
             {
@@ -208,16 +208,17 @@ public partial class Yard
                 foreach(int r in Likely())
                 {
                     float wide=(pw-24)*tell[r]/10f;
-                    Block(at,42,wide-2,26,ActTone[r]);
-                    Line(at+4,37,wide-10,(Bout.Acts[r]+" "+tell[r]+" in 10").ToUpper(),19,Ink,0,true,false);
+                    Block(at,31,wide-2,46,ActTone[r]);
+                    Line(at+4,28,wide-10,Bout.Acts[r].ToUpper(),21,Ink,0,true,false);
+                    Line(at+4,50,wide-10,tell[r]+" IN 10",20,Ink,0,true,false);
                     at+=wide;
                 }
             }
             // heat: a gamble, so it changes colour the moment it starts paying
             var warm=st.heat>=3?Alarm:st.heat>=2?Amber:Phosphor;
-            Line(px+60,83,78,"HEAT",16,warm,1,false);
-            for(int i=0;i<Bout.Limit;i++)Sprite("hud_cell",px+146+i*36,85,42,20,st.heat>i?warm:new Color(1,1,1,.16f));
-            Line(px+298,83,112,st.heat>=2?"HITS +"+Bout.Hot:"",16,warm,-1);
+            Line(px+6,87,78,"HEAT",16,warm,1,false);
+            for(int i=0;i<Bout.Limit;i++)Sprite("hud_cell",px+92+i*36,89,42,20,st.heat>i?warm:new Color(1,1,1,.16f));
+            Line(px+246,87,130,st.heat>=2?"HITS +"+Bout.Hot:"",16,warm,-1);
             if(st.last<Bout.Vent)Line(94,91,268,Bout.Moves[st.last].ToUpper()+" AGAIN COSTS +2 HEAT",15,Ice,-1,false);
             Joint(w-362,"WEAPON",st.arm);Joint(w-222,"DRIVE",st.leg);
         }
