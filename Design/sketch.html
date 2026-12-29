@@ -1,0 +1,52 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrapzilla fight sketch</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#11171a;color:#eef5f1;font:18px/1.35 "Arial Narrow",Arial,sans-serif;display:grid;place-items:center;padding:16px}
+main{width:min(980px,100%);display:grid;gap:16px}.row{display:grid;grid-template-columns:1fr 1fr;gap:16px}.box{background:#1a2327;padding:14px 16px;border-radius:6px}
+h2{margin:0 0 8px;font-size:22px}.me h2{color:#6fe8b2}.foe h2{color:#ffb340}.bar{display:flex;gap:3px;height:20px}.bar i{flex:1;background:#33403f}.bar i.on{background:currentColor}.me .bar{color:#6fe8b2}.foe .bar{color:#ffb340}
+.small{display:flex;gap:18px;margin-top:10px;font-size:17px;flex-wrap:wrap}#tell{font-size:24px;text-align:center;min-height:96px;display:grid;align-content:center;gap:8px}.odds{display:flex;height:30px;border-radius:4px;overflow:hidden;font-size:17px;font-weight:700;color:#14191b}.odds b{display:grid;place-items:center}
+#say{text-align:center;font-size:21px;min-height:58px;display:grid;place-content:center}#menu{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}button{font:inherit;color:inherit;background:#1a2327;border:3px solid #48625c;border-radius:6px;padding:12px 8px;min-height:128px;cursor:pointer;display:grid;align-content:start;gap:6px;text-align:center}
+button strong{font-size:24px}button span{font-size:16px}button.at{background:#ffb340;color:#14191b;border-color:#fff}footer{text-align:center;font-size:16px;color:#bdcbc5}footer button{min-height:0;padding:6px 14px;border-width:1px;display:inline-block;margin-left:10px}
+@media(max-width:640px){#menu{grid-template-columns:1fr 1fr}.row{gap:8px}button{min-height:110px}}</style></head><body><main>
+<div class="row"><section class="box me"><h2>You</h2><div class="bar" id="mh"></div><div class="small" id="ms"></div></section><section class="box foe"><h2 id="fn"></h2><div class="bar" id="fh"></div><div class="small" id="fs"></div></section></div>
+<section class="box" id="tell"></section><div id="say" role="status"></div><div id="menu"></div><footer><span id="how"></span><button id="mode"></button></footer></main><script>
+// Fight rules shared by the balance test and the playable sketch.
+// Moves: 0 strike, 1 brace, 2 slip, 3 vent. Rival: 0 smash, 1 rush, 2 wind up. `last` is the part you used last round (3 = none).
+const P={hull:12,foe:14,smash:4,boost:4,rush:2,strike:[1,1,3],brace:3,slip:2,hot:2,again:2,burn:4,chip:1,limit:4};
+const TELLS=[[.7,.3,0],[.7,0,.3],[.3,.7,0],[0,.7,.3],[.3,0,.7],[0,.3,.7],[.5,.5,0]];
+const RIVALS={Bruiser:[4,3,1,0,3,0,1],Ripper:[1,0,4,3,0,2,2],Schemer:[2,2,2,2,2,2,3]};
+const start=(hull=P.hull,foe=P.foe)=>({h:hull,e:foe,arm:3,leg:3,heat:0,up:0,last:3});
+function clash(s,m,r,p=P){
+ const n={...s,hit:0,took:0,read:0,burnt:0,last:m},hot=s.heat>=2?p.hot:0;
+ const into=r===0?(s.arm>0?p.smash:p.smash-2)+(s.up?p.boost:0):r===1?(s.leg>0?p.rush:p.rush-1)+(s.up?1:0):0;
+ n.took=into;
+ if(m===0){n.hit=p.strike[r]+hot;n.read=+(r===2)}
+ if(m===1){if(r===1){n.hit=p.brace+hot;n.took=0;n.arm=Math.max(0,s.arm-1-hot);n.read=1}else n.took=Math.max(0,into-2)}
+ if(m===2){if(r===0){n.hit=p.slip+hot;n.took=0;n.leg=Math.max(0,s.leg-1-hot);n.read=1}else n.hit=r===2?p.chip:0}
+ if(m===3){n.heat=0;n.took=Math.max(0,into-1)}else n.heat+=s.last===m?p.again:1;
+ n.up=+(r===2&&m!==0);
+ if(n.heat>=p.limit){n.burnt=1;n.heat=1;n.took+=p.burn}
+ n.e=Math.max(0,s.e-n.hit);n.h=Math.max(0,s.h-(n.e===0?0:n.took));return n}
+
+const $=i=>document.getElementById(i),pick=d=>{let x=Math.random()*d.reduce((a,b)=>a+b);for(let i=0;i<d.length;i++)if((x-=d[i])<0)return i;return d.length-1};
+const FOES=[['Bruiser',8],['Ripper',10],['Schemer',12],['Schemer',14]],TITLE=['Bruiser, loves a big smash','Ripper, fast and impatient','Schemer, mixes it up','Compactor, yard champion'],ACT=['Smash','Rush','Wind up'],TINT=['#ff8d70','#ffd36a','#8fd0ff'],MOVE=['Strike','Brace','Slip','Vent'],PART=3,PATCH=4;
+let p,f,s,tell,menu=[],at=0,scan=true,timer,phase;
+function fresh(){p={...P};f=0;begin(P.hull,'Four rivals stand between you and the yard cup.')}
+function begin(h,t){s=start(h,FOES[f][1]);phase='fight';round(t)}
+const next=()=>{tell=TELLS[pick(RIVALS[FOES[f][0]])]};
+function round(t){next();$('say').textContent=t;menu=MOVE.map((n,m)=>[n,tell.map((o,r)=>o?[r,clash(s,m,r,p)]:0).filter(Boolean).map(([r,n])=>ACT[r]+': deal '+n.hit+', take '+(n.e===0?0:n.took)+(n.burnt?' OVERHEAT':'')).concat(m===3?['Cools to zero']:[]),()=>play(m)]);draw()}
+function play(m){const r=pick(tell),o=s;s=clash(s,m,r,p);let t='It '+['smashed','rushed','wound up'][r]+'. '+(s.read?'You read it! ':'')+'You dealt '+s.hit+(s.e?' and took '+s.took:'')+'.';
+ if(s.burnt)t+=' You overheated.';if(!s.arm&&o.arm)t+=' Its weapon arm breaks!';if(!s.leg&&o.leg)t+=' Its drive breaks!';if(s.up)t+=' Its next hit will be huge.';
+ if(s.h<=0){phase='end';$('say').textContent=t+' You are scrap. You beat '+f+' of 4.';menu=[['Try again',['New run'],fresh]];return draw()}
+ if(s.e<=0){if(f===3){phase='end';$('say').textContent=t+' You won the yard cup!';menu=[['Play again',['New run'],fresh]];return draw()}
+  phase='prize';$('say').textContent=t+' '+TITLE[f].split(',')[0]+' is down. Patch up, or take a part you did not break?';const go=(g,x)=>()=>{g();f++;begin(s.h,x)};
+  menu=[['Patch hull',['+'+PATCH+' health'],go(()=>s.h=Math.min(P.hull,s.h+PATCH),'Patched up.')]];if(s.arm)menu.push(['Take weapon',['Strikes deal +'+PART],go(()=>p.strike=p.strike.map(x=>x+PART),'New weapon fitted.')]);if(s.leg)menu.push(['Take drive',['Slips deal +'+PART],go(()=>p.slip+=PART,'New drive fitted.')]);menu.push(['Take plating',['Braces deal +'+PART],go(()=>p.brace+=PART,'New plating fitted.')]);return draw()}
+ round(t)}
+const bar=(n,m)=>Array.from({length:m},(_,i)=>'<i class="'+(i<n?'on':'')+'"></i>').join('');
+function draw(){at=0;$('mh').innerHTML=bar(s.h,P.hull);$('fh').innerHTML=bar(s.e,FOES[f][1]);$('fn').textContent=TITLE[f];$('ms').innerHTML='<span>Health '+s.h+'</span><span>Heat '+s.heat+' of 4'+(s.heat>=2?': hits +'+P.hot:'')+'</span><span>Last used: '+(s.last<3?MOVE[s.last]+' (again costs 2 heat)':'nothing')+'</span>';
+ $('fs').innerHTML='<span>Health '+s.e+'</span><span>Weapon '+(s.arm?s.arm+' of 3':'broken')+'</span><span>Drive '+(s.leg?s.leg+' of 3':'broken')+'</span>';
+ $('tell').innerHTML=phase==='fight'?'<div>'+(s.up?'It is wound up. ':'')+'What will it do?</div><div class="odds">'+tell.map((o,r)=>o?'<b style="flex:'+o+';background:'+TINT[r]+'">'+ACT[r]+' '+Math.round(o*10)+' in 10</b>':'').join('')+'</div>':'<div>'+(phase==='prize'?'Fight '+(f+1)+' of 4 won':'Run over')+'</div>';
+ $('menu').innerHTML='';menu.forEach(([n,d,g],i)=>{const b=document.createElement('button');b.innerHTML='<strong>'+n+'</strong>'+d.map(x=>'<span>'+x+'</span>').join('');b.tabIndex=-1;b.onclick=()=>g();$('menu').append(b)});mark();$('how').textContent=scan?'One switch: Enter selects':'Two switches: Space moves, Enter selects';$('mode').textContent=scan?'Use two switches':'Use one switch';tick()}
+function mark(){[...$('menu').children].forEach((b,i)=>b.classList.toggle('at',i===at))}
+function tick(){clearInterval(timer);if(scan)timer=setInterval(()=>{at=(at+1)%menu.length;mark()},2000)}
+$('mode').onclick=e=>{scan=!scan;e.target.blur();$('mode').textContent=scan?'Use two switches':'Use one switch';$('how').textContent=scan?'One switch: Enter selects':'Two switches: Space moves, Enter selects';tick()};
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat){at=(at+1)%menu.length;mark();tick()}}if(e.code==='Enter'){e.preventDefault();if(!e.repeat)menu[at][2]()}});fresh();
+</script></body></html>
