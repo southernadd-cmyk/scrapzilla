@@ -8,6 +8,7 @@ Tests: `parts.mjs` (is every part useful?) and `garage.mjs` (does switching gear
 - You choose a **place**, not a menu item. Five choices at most, and nothing is timed.
 - Rivals mark exactly where they will strike. They hit whatever is there, including each other.
 - Highlight a choice and the spaces that will then be hit turn red.
+- Each yard gives you fuel for a set number of turns (21 in the first, more later). After that you lose 1 health a turn, so dodging forever does not work.
 
 ## The 27 parts
 The weapon is what you do to a rival. The hull is what bracing does. The drive is how you move. A second copy makes a part Mk 2.
@@ -42,7 +43,7 @@ The weapon is what you do to a rival. The hull is what bracing does. The drive i
 | Drive | Tractor | Rolls 2, towing a rival behind you for 1 | for 2 | Bombers |
 | Drive | Insulated legs | Yard hazards never hurt you | 1 more health | All sorts |
 
-"Does best against" is the crew where the part most beats the average part (40 fights per crew, third yard, other gear random). Parts win between 40% and 70% of those fights overall.
+"Does best against" is the crew where the part most beats the average part (40 fights per crew, third yard, other gear random). Parts win between 38% and 70% of those fights overall.
 
 ## The rivals
 | Rival | Health | Hits for | What it does |
@@ -87,6 +88,6 @@ Everyone here fights equally well, looking two turns ahead. Only their gear choi
 
 | Garage habit | Clears all five yards | Yards cleared on average |
 |---|---|---|
-| Never changes gear | 6% | 1.5 |
-| Changes at random | 4% | 1.6 |
-| Matches gear to the yard | 31% | 2.7 |
+| Never changes gear | 1% | 1.2 |
+| Changes at random | 3% | 1.5 |
+| Matches gear to the yard | 27% | 2.4 |

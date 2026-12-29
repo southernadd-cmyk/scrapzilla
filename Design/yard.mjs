@@ -59,9 +59,11 @@ export function yard(n,crew,roll=Math.random){const pick=a=>a[roll()*a.length|0]
  y.loot=Array.from({length:waves+2},()=>roll()*PARTS.length|0);
  const d=['clean','fast','traitor'];if(y.press>=0||y.pit)d.push('scrap');y.deal=pick(d);return y}
 export const limit=y=>10+3*y.next.length;
+// Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
+export const tank=y=>limit(y)+8;
 export const hull=(kit,mk)=>4+(kit[1]===ID.cage&&mk[1]>1?1:0)+(kit[2]===ID.stilts&&mk[2]>1?1:0);
 export function begin(y,kit,mk){const hp=hull(kit,mk),foe=(k,x,id,part)=>({id,k,x,hp:KIND[k].hp,dir:x<4?1:-1,aim:-1,wait:0,part});
- const s={x:4,hp,max:hp,turn:0,arm:0,body:0,legs:0,charge:0,press:y.press,slam:EVERY,oil:y.oil,wire:y.wire,belt:y.belt,pit:y.pit,foes:y.kinds.map((k,i)=>foe(k,y.at[i],i,y.loot[i])),next:[...y.next],loot:y.loot,got:[],made:y.kinds.length,lost:0,mates:0,fell:0,log:[]};
+ const s={x:4,hp,max:hp,turn:0,arm:0,body:0,legs:0,charge:0,press:y.press,slam:EVERY,fuel:tank(y),oil:y.oil,wire:y.wire,belt:y.belt,pit:y.pit,foes:y.kinds.map((k,i)=>foe(k,y.at[i],i,y.loot[i])),next:[...y.next],loot:y.loot,got:[],made:y.kinds.length,lost:0,mates:0,fell:0,log:[]};
  y.drums.forEach((x,i)=>s.foes.push(foe('D',x,90+i,-1)));return s}
 const copy=s=>({...s,foes:s.foes.map(f=>({...f})),next:[...s.next],got:[...s.got],log:[]});
 const In=x=>x>=0&&x<N,on=(s,x)=>s.foes.find(f=>f.x===x&&f.hp>0),real=s=>s.foes.filter(f=>f.k!=='D');
@@ -85,7 +87,7 @@ function die(s,f,why){f.hp=0;note(s,'dead',f.id,f.x,f.part,why);if(f.k==='D')ret
  // What the yard takes, you can't keep.
  if(why==='crush'||why==='fall'){s.fell++;if(why==='crush'&&s.hp>0)s.hp=Math.min(s.max,s.hp+1)}else s.got.push(f.part);if(why==='foe')s.mates++;if(f.k==='X')boom(s,f)}
 function boom(s,f){note(s,'boom',f.id,f.x);for(const x of[f.x-1,f.x+1]){if(x===s.x)hurtMe(s,KIND[f.k].bite,'boom',null);const g=on(s,x);if(g)hurt(s,g,KIND[f.k].bite,'boom')}}
-function hurtMe(s,n,why,by){if(s.hp<=0)return;if(s.safe&&(why==='crush'||why==='wire'||why==='boom'))n=0;else if(why!=='bump')n=Math.max(0,n-s.guard);if(by&&s.bounce)hurt(s,by,s.bounce,'bounce');
+function hurtMe(s,n,why,by){if(s.hp<=0)return;if(s.safe&&(why==='crush'||why==='wire'||why==='boom'))n=0;else if(why!=='bump'&&why!=='fuel')n=Math.max(0,n-s.guard);if(by&&s.bounce)hurt(s,by,s.bounce,'bounce');
  if(!n){note(s,'block',ME,s.x);return}s.hp=Math.max(0,s.hp-n);s.lost+=n;note(s,'hurt',ME,s.x,n,why)}
 const free=(s,y)=>In(y)&&y!==s.x&&!on(s,y);
 // Put a rival somewhere; oil carries it one further.
@@ -142,6 +144,7 @@ export function act(old,o,kit,mk){const s=copy(old),w=PARTS[kit[0]].id,h=PARTS[k
  if(s.belt&&s.hp>0){const all=[...s.foes.map(f=>f.x),s.x].sort((p,q)=>(q-p)*s.belt);for(const x of all){if(x===s.x){if(free(s,x+s.belt)){s.x+=s.belt;note(s,'ride',ME,s.x)}}else{const f=on(s,x);if(!f)continue;if(free(s,x+s.belt)){f.x+=s.belt;note(s,'ride',f.id,f.x)}else if(!In(x+s.belt)&&s.pit){note(s,'fall',f.id,x+s.belt);die(s,f,'fall')}}}tidy()}
  if(s.wire>=0&&s.hp>0){if(s.x===s.wire)hurtMe(s,1,'wire',null);else{const f=on(s,s.wire);if(f)hurt(s,f,1,'wire')}tidy()}
  if(s.press>=0&&s.hp>0&&--s.slam<=0){note(s,'crush',ME,s.press);if(s.x===s.press)hurtMe(s,CRUSH,'crush',null);const f=on(s,s.press);if(f)hurt(s,f,CRUSH,'crush');s.slam=EVERY;tidy()}
+ if(s.hp>0&&over(s)!=='won'){if(s.fuel>0)s.fuel--;else hurtMe(s,1,'fuel',null)}
  if(s.hp>0&&s.next.length&&real(s).length<CROWD){const e=s.x<=4?N-1:0,x=free(s,e)?e:N-1-e;if(free(s,x)){const k=s.next.shift(),part=s.loot[s.made];s.foes.push({id:s.made,k,x,hp:KIND[k].hp,dir:x?-1:1,aim:-1,wait:0,part});note(s,'enter',s.made,x);s.made++}}
  return s}
 // How good a position looks to the test players.

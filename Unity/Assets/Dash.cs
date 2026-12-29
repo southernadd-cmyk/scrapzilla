@@ -264,6 +264,7 @@ public partial class Yard
         if(st.legs>1)wait+=Brawl.Parts[run.kit[2]].name+" ready in "+(st.legs-1)+".  ";
         if(st.charge>0)wait+="Next hit +"+st.charge+".";
         Line(28,40,460,wait==""?"All parts ready":wait,18,wait==""?Fade(Phosphor,.85f):Amber,-1,false);
+        Line(28,62,460,st.fuel>0?"Fuel for "+st.fuel+(st.fuel==1?" turn":" turns"):"OUT OF FUEL: lose 1 health a turn",18,st.fuel<=4?Alarm:Fade(Ice,.8f),-1,false);
         Line(w-488,8,460,st.next.Count==0?"NO MORE COMING":st.next.Count+" MORE COMING: "+string.Join(", ",st.next.Take(3).Select(Name))+(st.next.Count>3?"...":""),20,Ice,1,false);
         bool met=Brawl.Met(st,run.yard);
         Line(w-488,34,460,"BONUS PART: "+Deal(run.yard)+"  ("+DealProgress()+")",18,met?Phosphor:Fade(Ice,.6f),1,false);

@@ -68,7 +68,7 @@ public static class Brawl
     [Serializable] public class Yard { public int n,crew,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal=""; }
     [Serializable] public class State
     {
-        public int x,hp,max,turn,arm,body,legs,charge,press,slam,oil,wire,belt; public bool pit;
+        public int x,hp,max,turn,arm,body,legs,charge,press,slam,fuel,oil,wire,belt; public bool pit;
         public List<Foe> foes=new List<Foe>(); public List<string> next; public List<int> loot,got=new List<int>();
         public int made,lost,mates,fell;
         [NonSerialized] internal int guard,bounce; [NonSerialized] internal bool safe;
@@ -109,13 +109,15 @@ public static class Brawl
         return y;
     }
     public static int Limit(Yard y)=>10+3*y.next.Count;
+    // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
+    public static int Tank(Yard y)=>Limit(y)+8;
     public static int Hull(int[] kit,int[] mk)=>4+(Parts[kit[1]].id=="cage"&&mk[1]>1?1:0)+(Parts[kit[2]].id=="stilts"&&mk[2]>1?1:0);
     public static bool Met(State s,Yard y)=>y.deal=="clean"?s.lost<=2:y.deal=="fast"?s.turn<=Limit(y):y.deal=="scrap"?s.fell>=2:s.mates>=2;
     public static string Over(State s)=>s.hp<=0?"lost":s.Rivals==0&&s.next.Count==0?"won":"";
     public static State Begin(Yard y,int[] kit,int[] mk)
     {
         int hp=Hull(kit,mk);
-        var s=new State{x=4,hp=hp,max=hp,press=y.press,slam=Every,oil=y.oil,wire=y.wire,belt=y.belt,pit=y.pit,next=new List<string>(y.next),loot=y.loot,made=y.kinds.Count};
+        var s=new State{x=4,hp=hp,max=hp,press=y.press,slam=Every,fuel=Tank(y),oil=y.oil,wire=y.wire,belt=y.belt,pit=y.pit,next=new List<string>(y.next),loot=y.loot,made=y.kinds.Count};
         Foe New(string k,int x,int id,int part)=>new Foe{id=id,k=k,x=x,hp=Kinds[k].hp,dir=x<4?1:-1,part=part};
         for(int i=0;i<y.kinds.Count;i++)s.foes.Add(New(y.kinds[i],y.at[i],i,y.loot[i]));
         for(int i=0;i<y.drums.Count;i++)s.foes.Add(New("D",y.drums[i],90+i,-1));
@@ -186,7 +188,7 @@ public static class Brawl
     static void HurtMe(State s,int n,string why,Foe by)
     {
         if(s.hp<=0)return;
-        if(s.safe&&(why=="crush"||why=="wire"||why=="boom"))n=0;else if(why!="bump")n=Math.Max(0,n-s.guard);
+        if(s.safe&&(why=="crush"||why=="wire"||why=="boom"))n=0;else if(why!="bump"&&why!="fuel")n=Math.Max(0,n-s.guard);
         if(by!=null&&s.bounce>0)Hurt(s,by,s.bounce,"bounce");
         if(n==0){Note(s,"block",Me,s.x);return;}
         s.hp=Math.Max(0,s.hp-n);s.lost+=n;Note(s,"hurt",Me,s.x,n,why);
@@ -310,6 +312,7 @@ public static class Brawl
             var f=s.On(s.press);if(f!=null)Hurt(s,f,Crush,"crush");
             s.slam=Every;Tidy();
         }
+        if(s.hp>0&&Over(s)!="won"){if(s.fuel>0)s.fuel--;else HurtMe(s,1,"fuel",null);}
         if(s.hp>0&&s.next.Count>0&&s.Rivals<Crowd)
         {
             int e=s.x<=4?N-1:0,x=Free(s,e)?e:N-1-e;
