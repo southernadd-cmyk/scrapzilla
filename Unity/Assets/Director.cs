@@ -32,13 +32,13 @@ public partial class Yard
         }
         else if(want==Shot.Ring)
         {
-            pos=new Vector3(Lane.x,5.3f,6.7f);aim=new Vector3(Lane.x,.62f,Lane.z);fov=wide;
+            pos=new Vector3(Lane.x,4.5f,7.1f);aim=new Vector3(Lane.x,1.75f,Lane.z);fov=wide-1;
             lens.focus=17.6f;ap=.0035f;pace=3.6f;
         }
         else if(want==Shot.Clash)
         {
             float x=Mathf.Clamp(Spot(action).x,Lane.x-4.2f,Lane.x+4.2f);
-            pos=new Vector3(x+1.1f,3f,12.6f);aim=new Vector3(x,1.05f,Lane.z);fov=wide;
+            pos=new Vector3(x+1.1f,2.5f,13.2f);aim=new Vector3(x,1.5f,Lane.z);fov=wide;
             lens.focus=11.4f;ap=.0055f;pace=3.2f;
         }
         else

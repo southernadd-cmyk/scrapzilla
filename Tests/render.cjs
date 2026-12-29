@@ -23,6 +23,7 @@ const fail=m=>{throw Error(m)};
  const click=async name=>{const s=await until(s=>!s.busy&&s.choices.includes(name)&&s.spots.length===s.choices.length*2,'choice '+name);const i=s.choices.indexOf(name),b=await page.locator('canvas').boundingBox();
   // tags move with the camera, so wait until they rest
   let at=s.spots;for(let n=0;n<40;n++){await page.waitForTimeout(gpu?550:1500);const now=(await state()).spots;const still=now.length===at.length&&now.every((v,k)=>Math.abs(v-at[k])<.004);at=now;if(still)break}
+  if(at.some(v=>!(v>.02&&v<.98)))fail('A choice is off the screen '+JSON.stringify(at));
   await page.mouse.move(b.x+b.width*at[i*2],b.y+b.height*at[i*2+1]);await page.mouse.down();await page.waitForTimeout(gpu?60:900);await page.mouse.up()};
  const key=async code=>{await page.keyboard.down(code);await page.waitForTimeout(gpu?70:700);await page.keyboard.up(code);await page.waitForTimeout(gpu?120:500)};
  const pick=async name=>{for(let n=0;n<9;n++){const s=await until(ready,'idle');if(s.choices[s.cursor]===name){await key('Enter');return}const was=s.cursor;await key('Space');await until(q=>q.cursor!==was,'space moves')}fail('Never reached '+name)};
@@ -36,9 +37,8 @@ const fail=m=>{throw Error(m)};
   if(JSON.stringify(want)!==JSON.stringify(w.options.map(o=>({act:o.act,d:o.d,x:o.x}))))fail('Choices differ '+JSON.stringify([w.options,want]));
   if(new Set(w.choices).size!==w.choices.length)fail('Two choices read the same: '+w.choices);
   if(w.details.some(d=>/undefined|null|NaN/.test(d)||d.length<4))fail('Bad wording '+w.details);
-  for(let i=0;i<w.spots.length;i++)if(!(w.spots[i]>.02&&w.spots[i]<.98))fail('A choice is off the screen '+JSON.stringify(w.spots));
   const o=wild?want[want.length-1]:rules.plan(w.fight,w.kit,w.mk,gpu?3:2),i=want.findIndex(q=>q.act===o.act&&q.x===o.x&&q.d===o.d),n=rules.act(w.fight,o,w.kit,w.mk);seen.add(o.act);
-  await choose(w.choices[i]);await until(s=>s.busy,'turn starts');if(name){await page.waitForTimeout(gpu?650:1500);await shot(name)}
+  await choose(w.choices[i]);const b=await until(s=>s.busy,'turn starts');if(b.note!==w.choices[i])fail('Announced '+b.note+' for '+w.choices[i]);if(name){await page.waitForTimeout(gpu?650:1500);await shot(name)}
   const over=rules.over(n);turns++;
   const g=await until(s=>over?s.mode!=='fight':!s.busy,'turn ends');
   if(!over&&plain(g.fight)!==plain(n))fail('Turn wrong\n'+JSON.stringify(o)+'\nwas  '+plain(w.fight)+'\ngot  '+plain(g.fight)+'\nwant '+plain(n));

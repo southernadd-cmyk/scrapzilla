@@ -160,7 +160,7 @@ public partial class Yard : MonoBehaviour
                 Rewind();Save();
                 return;
             case Stage.Fight:
-                StartCoroutine(Turn(options[n]));
+                cursor=n;StartCoroutine(Turn(options[n]));
                 return;
         }
     }

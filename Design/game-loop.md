@@ -2,7 +2,7 @@
 
 **The idea in one line:** read your rival, choose your answer, and remember that whatever you smash, you can't keep.
 
-Try it: open `sketch.html`. The numbers below come from `today.mjs`, `balance.mjs` and `run.mjs`.
+The odds fight described below was built, played and replaced: it was still picking from a menu. The fight in the game now is in [yard-fight.md](yard-fight.md). The studies still apply. The simulations behind these numbers are in the git history.
 
 ## Why today's fight is dull
 

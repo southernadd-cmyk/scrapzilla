@@ -15,7 +15,7 @@ public partial class Yard
     // A robot on the lane. Moves only change these numbers; Idle turns them into a pose every frame.
     class Actor
     {
-        public Transform t,tool; public string k; public int hp,dir=1,wait,moveId,swingId; public bool aim;
+        public Transform t,tool; public string k; public int part=-1,hp,dir=1,wait,moveId,swingId; public bool aim;
         public float x,lunge,lift,pitch,roll,arm,jolt,kick,face=108;
     }
     readonly Dictionary<int,Actor> cast=new Dictionary<int,Actor>();
@@ -127,7 +127,7 @@ public partial class Yard
     }
     Actor Join(int id,string k,int part,int x,int hp,int dir)
     {
-        var a=new Actor{k=k,x=x,hp=hp,dir=dir,face=dir>0?108:-108};
+        var a=new Actor{k=k,part=part,x=x,hp=hp,dir=dir,face=dir>0?108:-108};
         if(k=="D"){a.t=new GameObject("Fuel drum").transform;site.Loose("drumA",a.t,Vector3.zero,Quaternion.identity,1.35f,Barrel);}
         else a.t=Rival(k,part);
         a.tool=a.t.Find("Tool");

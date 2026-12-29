@@ -132,7 +132,7 @@ public partial class Yard
             foreach(var o in options)
             {
                 Project(Spot(o.x)+Vector3.back*1.3f,w,h,out var at);
-                tags.Add(new Rect(at.x-49,at.y+4+used[o.x]*42,98,38));used[o.x]++;
+                tags.Add(new Rect(at.x-49,at.y+4+used[o.x]*51,98,48));used[o.x]++;
             }
         }
         if(spots.Length!=tags.Count*2)spots=new float[tags.Count*2];
@@ -155,7 +155,7 @@ public partial class Yard
             var kind=Brawl.Kinds[a.k];
             Hearts(at.x,at.y-14,a.hp,kind.hp,Amber);
             Line(at.x-60,at.y-36,120,kind.name.ToUpper(),17,Color.white,0);
-            if(a.wait>0)Line(at.x-60,at.y-54,120,"STUNNED",15,Ice,0,false);
+            Line(at.x-50,at.y-52,100,a.wait>0?"STUNNED":Brawl.Parts[a.part].name,15,a.wait>0?Ice:Amber,0,false);
         }
         if(ram&&Project(Spot(st.press)+new Vector3(0,5.75f,0),w,h,out var top))
         {
@@ -167,7 +167,7 @@ public partial class Yard
         {
             if(danger[i]==0)continue;
             Project(Spot(i)+new Vector3(-.6f,.35f,-1.05f),w,h,out var at);
-            Plate(at.x-19,at.y-17,40,30,new Color(.75f,.07f,.03f,.95f),new Color(1,.5f,.35f,.9f));
+            Block(at.x-20,at.y-17,42,31,new Color(1,.55f,.4f,1));Block(at.x-18,at.y-15,38,27,new Color(.72f,.06f,.03f,1));
             Line(at.x-19,at.y-20,40,"-"+danger[i],24,Color.white,0);
         }
         for(int i=0;i<tags.Count;i++)
@@ -180,7 +180,7 @@ public partial class Yard
                 Plate(r.x-s,r.y-s,r.width+s*2,r.height+s*2,Amber,new Color(1,.93f,.72f,1));
             }
             else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.86f),Fade(Phosphor,.7f));
-            Line(r.x+6,r.y+4,r.width-12,word,21,hot?Ink:Color.white,0,true,!hot);
+            Line(r.x+6,r.y+8,r.width-12,word,22,hot?Ink:Color.white,0,true,!hot);
         }
     }
     RenderTexture onBlack, onWhite;
@@ -259,11 +259,11 @@ public partial class Yard
         Line(w-488,8,460,st.next.Count==0?"NO MORE COMING":st.next.Count+" MORE COMING: "+string.Join(", ",st.next.Take(3).Select(Name))+(st.next.Count>3?"...":""),20,Ice,1,false);
         bool met=Brawl.Met(st,run.yard);
         Line(w-488,34,460,"BONUS PART: "+Deal(run.yard)+"  ("+DealProgress()+")",18,met?Phosphor:Fade(Ice,.6f),1,false);
-        if(resolving){Line(20,h-86,w-40,note.ToUpper(),34,Color.white,0);return;}
+        if(resolving){Line(20,h-80,w-40,note.ToUpper(),34,Color.white,0);return;}
         int at=Mathf.Min(cursor,options.Count-1);var say=Detail(at);
         bool bad=say[1].ToLower().Contains("you take")||say[1].ToLower().Contains("you are wrecked");
-        Line(20,h-108,w-40,say[0],20,Ice,0,false);
-        Line(20,h-82,w-40,say[1],30,bad?new Color(1,.62f,.5f,1):Color.white,0);
+        Line(20,h-94,w-40,say[0],19,Ice,0,false);
+        Line(20,h-71,w-40,say[1],28,bad?new Color(1,.62f,.5f,1):Color.white,0);
         Line(20,h-34,w-40,scan?"ONE SWITCH   /   ENTER selects":"TWO SWITCHES   /   SPACE moves   /   ENTER selects",16,Fade(Ice,.85f),0,false);
     }
     // The bay's screen: your parts while you fit them, the yard while you choose where to go.

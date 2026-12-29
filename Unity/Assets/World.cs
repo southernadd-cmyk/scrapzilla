@@ -181,7 +181,7 @@ public partial class Yard
         // the fighting lane: hazard kerbs front and back
         var hz=site.Mark("hazard",new Color(1,.95f,.9f,.85f));
         foreach(int s in new[]{-1,1})site.Floor(hz,Lane.x,Lane.z+s*1.55f,Step*9,.34f,0,12,1);
-        site.Floor(site.Mark("st_bay",new Color(1,1,1,.7f)),Lane.x,19.6f,6.4f,1.6f,0);
+        site.Floor(site.Mark("st_bay",new Color(1,1,1,.7f)),Lane.x,18.4f,6.4f,1.6f,0);
         site.Floor(site.Mark("scorch",Color.white,.1f),.4f,24.2f,6,6,40);
         site.Floor(site.Mark("scorch",Color.white,.1f),-3.4f,27.5f,3.6f,3.6f,140);
         site.Floor(site.Mark("oil",Color.white,.88f),2.7f,21.6f,3,2.6f,20);
