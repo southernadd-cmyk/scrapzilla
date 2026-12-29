@@ -4,10 +4,12 @@ import {gunzipSync} from 'node:zlib';
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js';
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async blob=>({bytes:Buffer.from(await blob.arrayBuffer())});
-const src=Array.from({length:7},(_,n)=>fs.readFileSync('game-'+n+'.js','utf8')).join('\n');
+const src=Array.from({length:7},(_,n)=>fs.readFileSync('Tools/parts/game-'+n+'.js','utf8')).join('\n');
 const files=new Map([...src.matchAll(/parts\["([^"]+)"\]="([^"]+)"/g)].map(m=>[m[1],m[2]]));
 const plans=JSON.parse(src.slice(src.indexOf('plans={')+6).split('\n}')[0]+'\n}');
-const chunks=[];
+const chunks=[],images=[];
+// Panels share liveries, so each picture is stored once.
+function image(bytes){if(!bytes)return -1;let i=images.findIndex(b=>b.equals(bytes));if(i<0){i=images.length;images.push(bytes)}return i}
 function int(n){const b=Buffer.alloc(4);b.writeInt32LE(n);chunks.push(b)}
 function floats(a){chunks.push(Buffer.from(new Float32Array(a).buffer))}
 for(const name of ['Crusher','Ripper','Magnetron','Firestorm','Titan']){
@@ -24,8 +26,7 @@ for(const name of ['Crusher','Ripper','Magnetron','Firestorm','Titan']){
   for(const obj of groups){
    const g=obj.geometry.clone().applyMatrix4(obj.matrixWorld);
    const mat=obj.material;
-   const tex=mat.map?.image?.bytes||Buffer.alloc(0);
-   floats(mat.color.toArray());int(tex.length);chunks.push(tex);
+   floats([...mat.color.toArray(),mat.metalness??0,mat.roughness??.7]);int(image(mat.map?.image?.bytes));
    const pos=g.attributes.position,uv=g.attributes.uv;
    int(pos.count);
    const verts=[];
@@ -38,4 +39,7 @@ for(const name of ['Crusher','Ripper','Magnetron','Firestorm','Titan']){
  }
 }
 fs.mkdirSync('Unity/Assets/Resources',{recursive:true});
-fs.writeFileSync('Unity/Assets/Resources/Salvage.bytes',Buffer.concat(chunks));
+const body=chunks.splice(0);
+int(images.length);for(const b of images){int(b.length);chunks.push(b)}
+fs.writeFileSync('Unity/Assets/Resources/Salvage.bytes',Buffer.concat([...chunks,...body]));
+console.log(images.length,'shared images');

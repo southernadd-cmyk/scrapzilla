@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{{ PRODUCT_NAME }}}</title>
+<style>
+html,body{margin:0;height:100%;background:#0b0d0e;overflow:hidden;color:#e9e4da;font-family:"Saira Condensed","Arial Narrow",Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+#unity-loading-bar{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:22px;background:radial-gradient(ellipse at 72% 40%,#4b3722 0,#1a1713 46%,#0a0b0c 100%);transition:opacity .6s}
+h1{margin:0;font-size:clamp(48px,11vw,150px);line-height:.9;font-weight:800;text-transform:uppercase}
+p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
+#track{width:min(520px,76vw);height:12px;background:#ffffff1f;transform:skewX(-14deg)}
+#fill{height:100%;width:100%;background:#ffae2e;transform-origin:left;transform:scaleX(0);transition:transform .25s}
+#unity-warning{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#7c1f12;color:#fff;padding:12px 18px;font-size:18px;display:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="unity-canvas" tabindex="0" aria-label="Scrapzilla. Space moves the highlight, Enter selects."></canvas>
+<div id="unity-loading-bar" role="status"><h1>Scrapzilla</h1><div id="track"><div id="fill"></div></div><p id="say">Opening the yard</p></div>
+<div id="unity-warning" role="alert"></div>
+<script>
+const canvas=document.getElementById('unity-canvas'),bar=document.getElementById('unity-loading-bar'),fill=document.getElementById('fill'),warn=document.getElementById('unity-warning'),say=document.getElementById('say');
+function show(m,t){warn.textContent=m;warn.style.display='block';if(t!=='error')setTimeout(()=>warn.style.display='none',6000)}
+const s=document.createElement('script');
+s.src='Build/{{{ LOADER_FILENAME }}}';
+s.onload=()=>createUnityInstance(canvas,{
+ dataUrl:'Build/{{{ DATA_FILENAME }}}',frameworkUrl:'Build/{{{ FRAMEWORK_FILENAME }}}',
+#if USE_WASM
+ codeUrl:'Build/{{{ CODE_FILENAME }}}',
+#endif
+ streamingAssetsUrl:'StreamingAssets',companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},
+ devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),showBanner:show
+},p=>{fill.style.transform='scaleX('+p+')';if(p>=.9)say.textContent='Stacking the wrecks'}).then(()=>{bar.style.opacity=0;setTimeout(()=>bar.style.display='none',600);canvas.focus()}).catch(e=>show(String(e),'error'));
+s.onerror=()=>show('The game files did not load. Refresh to try again.','error');
+document.body.appendChild(s);
+</script>
+</body>
+</html>
