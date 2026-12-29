@@ -1,0 +1,99 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Scrapzilla yard sketch</title><style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#12181a;color:#f0f5f2;font:20px/1.3 "Arial Narrow",Arial,sans-serif;display:grid;place-items:center;padding:12px}
+main{width:min(1100px,100%);display:grid;gap:12px}header{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}header b{color:#6fe8b2}
+#yard{position:relative;height:390px;background:linear-gradient(#26343a,#3b423d 62%,#5d5647 62%,#463f34);border-radius:6px;overflow:hidden}
+.cell{position:absolute;bottom:0;width:11.111%;height:146px;border-left:2px solid #0004}.cell.hit{background:repeating-linear-gradient(45deg,#ff6a4a99 0 10px,#ff6a4a44 10px 20px)}.cell em{position:absolute;bottom:4px;width:100%;text-align:center;font:700 19px Arial;color:#fff}
+.bot{position:absolute;bottom:62px;width:11.111%;height:130px;transition:left .22s cubic-bezier(.3,.8,.4,1);text-align:center}.bot svg{width:92%;height:104px;overflow:visible}.bot .hp{font:700 17px Arial;letter-spacing:1px;white-space:nowrap}.bot.flip svg{animation:flip .34s}.bot.hurt svg{animation:hurt .28s}.bot.dead{opacity:0;transition:opacity .25s}.bot.ram svg{animation:ram .22s}.bot.rev svg{transform:scaleX(-1)}.bot.aim svg{filter:drop-shadow(0 0 7px #ff6a4a)}
+@keyframes flip{50%{transform:translateY(-120px) rotate(180deg)}}@keyframes hurt{25%{transform:translateX(-9px)}75%{transform:translateX(9px)}}@keyframes ram{50%{transform:scale(1.16)}}
+#press{position:absolute;top:0;width:11.111%;height:104px;transition:height .1s;background:repeating-linear-gradient(#8a8f8a 0 12px,#5e6561 12px 24px);border-bottom:22px solid #ffb340;text-align:center;font:700 40px Arial;color:#12181a}#press span{background:#ffb340;padding:0 10px}#press.slam{height:300px}
+.opt{position:absolute;bottom:196px;width:11.111%;text-align:center;font:700 17px Arial;color:#dfe9e4}.opt i{display:block;margin:0 5%;padding:5px 2px;font-style:normal;border:2px solid #6fe8b2;border-radius:5px;background:#12181acc}.opt.up{bottom:236px}.opt.at{z-index:3}.opt.at i{background:#ffb340;color:#12181a;border-color:#fff}
+.pop{position:absolute;z-index:5;bottom:190px;width:11.111%;text-align:center;font:800 40px Arial;color:#ff8d70;text-shadow:0 2px 4px #000;animation:pop .8s forwards}@keyframes pop{to{transform:translateY(-60px);opacity:0}}
+#say{min-height:84px;background:#1d272a;border-radius:6px;padding:12px 16px;text-align:center;font-size:23px;display:grid;align-content:center}#say small{font-size:19px;color:#c4d2cb}
+#menu{display:flex;gap:10px;flex-wrap:wrap}#menu button{flex:1 1 200px;font:inherit;color:inherit;background:#1d272a;border:3px solid #48625c;border-radius:6px;padding:14px 8px;cursor:pointer}#menu button.at{background:#ffb340;color:#12181a;border-color:#fff}
+footer{text-align:center;color:#c4d2cb;font-size:17px}footer button{font:inherit;color:inherit;background:none;border:1px solid #6b7f78;border-radius:5px;padding:5px 12px;margin-left:8px;cursor:pointer}.opt{cursor:pointer}
+@media(max-width:640px){.opt,.cell em{font-size:12px}.bot .hp{font-size:11px;letter-spacing:0}body{font-size:17px}}@media(prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}</style></head><body><main>
+<header><span>Health <b id="hp"></b></span><span>Parts <b id="parts"></b></span><span id="cool"></span><span>Coming next: <b id="next"></b></span></header>
+<div id="yard"></div><div id="say" role="status"></div><div id="menu"></div><footer><span id="how"></span><button id="mode"></button></footer></main><script>
+// The yard fight: one line of spaces, you, several rivals and a crusher. Nothing is random once a bout starts.
+const N=9,KIND={B:{name:'Bruiser',hp:4},R:{name:'Ripper',hp:3},L:{name:'Lobber',hp:2}};
+const RULE={hull:4,crowd:3,press:4,crush:5,ram:1,shove:2,bump:1,hook:0,flip:0,rest:2,smash:3,charge:2,lob:2};
+// A yard with `waves` rivals still to come. Kinds and places vary; from then on nothing is left to chance.
+function yard(waves,roll=Math.random){const pick=a=>a[roll()*a.length|0],k=["B","R","L"],left=pick([0,1]),right=pick([7,8]);return{foes:[[pick(k),left],[pick(k),right]],next:Array.from({length:waves},()=>pick(k)),press:pick([2,3,5,6])}}
+function begin(b,hp=RULE.hull,parts=0,p=RULE){return{x:4,hp,max:p.hull,parts,turn:0,cool:0,press:{x:b.press??2,t:p.press},foes:b.foes.map(([k,x],i)=>({id:i,k,x,hp:KIND[k].hp,dir:x<4?1:-1,aim:null})),next:[...b.next],made:b.foes.length,log:[]}}
+const copy=s=>({...s,press:{...s.press},foes:s.foes.map(f=>({...f})),next:[...s.next],log:[]});
+const on=(s,x)=>s.foes.find(f=>f.x===x&&f.hp>0);
+const over=s=>s.hp<=0?'lost':!s.foes.length&&!s.next.length?'won':'';
+// Everything you can do is a place in the yard, never more than five.
+function options(s){const o=[];for(const d of[-1,1]){const a=s.x+d,f=on(s,a);if(a<0||a>=N)continue;
+  if(f){o.push({do:'ram',d,x:a});if(!s.cool&&s.x-d>=0&&s.x-d<N&&!on(s,s.x-d))o.push({do:'flip',d,x:s.x-d})}
+  else{o.push({do:'drive',d,x:a});let y=a+d;while(y>=0&&y<N&&!on(s,y))y+=d;if(!s.cool&&y>=0&&y<N)o.push({do:'hook',d,x:y})}}
+ o.push({do:'brace',d:0,x:s.x});return o}
+function hurt(s,who,n,why){if(n<=0)return;if(who==='me'){n=Math.max(0,n-(s.braced?1:0));s.hp=Math.max(0,s.hp-n);s.log.push({t:'hurt',who:'me',x:s.x,n,why})}else{who.hp-=n;s.log.push({t:'hurt',who:who.id,x:who.x,n,why});if(who.hp<=0){s.log.push({t:'dead',who:who.id,x:who.x,why});if(why==='crush')s.hp=Math.min(s.max??RULE.hull,s.hp+1);else s.parts++}}}
+const tidy=s=>{s.foes=s.foes.filter(f=>f.hp>0)};
+// The spaces a rival will hit if nothing changes.
+function target(s,f){if(!f.aim)return null;if(f.k==='L')return f.aim.x;if(f.k==='B')return f.x+f.dir;let y=f.x+f.dir;while(y>=0&&y<N&&y!==s.x&&!on(s,y))y+=f.dir;return y}
+function act(old,o,p=RULE){const s=copy(old);s.turn++;s.braced=o.do==='brace';if(s.cool)s.cool--;const L=s.log;
+ if(o.do==='drive'){s.x=o.x;L.push({t:'move',who:'me',x:s.x})}
+ if(o.do==='ram'){const f=on(s,o.x);L.push({t:'ram',who:'me',d:o.d});hurt(s,f,p.ram,'ram');for(let i=0;i<p.shove&&f.hp>0;i++){const y=f.x+o.d,g=on(s,y);if(y<0||y>=N||g){hurt(s,f,p.bump,'bump');if(g)hurt(s,g,p.bump,'bump');break}f.x=y;L.push({t:'move',who:f.id,x:y})}}
+ if(o.do==='hook'){const f=on(s,o.x);f.x=s.x+o.d;s.cool=p.rest;L.push({t:'hook',who:f.id,x:f.x});hurt(s,f,p.hook,'hook')}
+ if(o.do==='flip'){const f=on(s,s.x+o.d);f.x=s.x-o.d;s.cool=p.rest;L.push({t:'flip',who:f.id,x:f.x});hurt(s,f,p.flip,'flip')}
+ tidy(s);
+ for(const f of[...s.foes]){if(f.hp<=0||s.hp<=0)continue;
+  if(f.aim){const y=target(s,f),g=on(s,y);f.aim=null;
+   if(f.k==='R'){const stop=y-f.dir;L.push({t:'charge',who:f.id,x:stop});f.x=stop;if(y<0||y>=N)hurt(s,f,p.bump,'wall')}else L.push({t:f.k==='B'?'smash':'lob',who:f.id,x:y});
+   const n=f.k==='B'?p.smash:f.k==='R'?p.charge:p.lob;if(y===s.x)hurt(s,'me',n,KIND[f.k].name);else if(g)hurt(s,g,n,KIND[f.k].name)}
+  else{const d=Math.sign(s.x-f.x),far=Math.abs(s.x-f.x),free=y=>y>=0&&y<N&&y!==s.x&&!on(s,y),go=y=>{f.x=y;L.push({t:'move',who:f.id,x:y})},aim=()=>{f.dir=d;f.aim={x:s.x};L.push({t:'aim',who:f.id})};
+   if(f.k==='B'){f.dir=d;if(far===1)aim();else if(free(f.x+d))go(f.x+d)}
+   if(f.k==='R'){f.dir=d;if(far===1&&free(f.x-d))go(f.x-d);else aim()}
+   if(f.k==='L'){f.dir=d;if(far===1&&free(f.x-d))go(f.x-d);else aim()}}}
+ tidy(s);
+ if(--s.press.t<=0){L.push({t:'crush',x:s.press.x});if(s.x===s.press.x)hurt(s,'me',p.crush,'crush');const f=on(s,s.press.x);if(f)hurt(s,f,p.crush,'crush');s.press.t=p.press;tidy(s)}
+ if(s.hp>0&&s.next.length&&s.foes.length<(p.crowd||2)){const e=s.x<N/2?N-1:0,k=s.next[0],x=!on(s,e)&&s.x!==e?e:N-1-e;if(!on(s,x)&&s.x!==x){s.next.shift();s.foes.push({id:s.made++,k,x,hp:KIND[k].hp,dir:x?-1:1,aim:null});L.push({t:'enter',who:s.made-1,x})}}
+ return s}
+
+const $=i=>document.getElementById(i),Y=$('yard'),W=100/N,wait=ms=>new Promise(r=>setTimeout(r,ms));
+const UP=[['Spiked ram','Rams deal 2',p=>p.ram=2],['Long shove','Shoves go 3 spaces',p=>p.shove=3],['Barbed hook','Hooks deal 1',p=>p.hook=1],['Heavy throw','Throws deal 1',p=>p.flip=1],['Quick winch','Hook and throw rest 1 turn, not 2',p=>p.rest=1],['Thick plating','2 more health',p=>p.hull+=2]];
+const VERB={drive:'DRIVE',ram:'RAM',hook:'HOOK',flip:'THROW',brace:'BRACE'};
+let p,bout,setup,s,opts=[],menu=null,at=0,busy=false,scan=true,timer,owned;
+const art=k=>k==='me'?'<rect x="12" y="66" width="76" height="26" rx="12" fill="#222"/><circle cx="28" cy="79" r="9" fill="#9aa"/><circle cx="50" cy="79" r="9" fill="#9aa"/><circle cx="72" cy="79" r="9" fill="#9aa"/><rect x="22" y="30" width="54" height="38" rx="5" fill="#5fc9a4"/><circle cx="60" cy="44" r="7" fill="#fff"/><path d="M34 30l9-26 9 26z" fill="#ff7a3c"/><rect x="74" y="42" width="22" height="16" rx="3" fill="#cfd8d3"/>':
+ k==='B'?'<rect x="10" y="68" width="80" height="24" rx="11" fill="#222"/><rect x="18" y="22" width="60" height="48" rx="4" fill="#d9813a"/><circle cx="60" cy="40" r="8" fill="#fff"/><path d="M72 24l24-14 4 40-22 4z" fill="#8d4a22"/>':
+ k==='R'?'<circle cx="28" cy="78" r="15" fill="#222"/><circle cx="72" cy="78" r="15" fill="#222"/><path d="M14 66l20-24h34l24 24z" fill="#e3c13b"/><circle cx="62" cy="54" r="6" fill="#fff"/><path d="M88 50l12 8-12 12z" fill="#ddd"/>':
+ '<rect x="20" y="70" width="60" height="22" rx="10" fill="#222"/><rect x="28" y="40" width="42" height="32" rx="4" fill="#7aa7d9"/><circle cx="58" cy="54" r="6" fill="#fff"/><path d="M36 42L62 6l12 8-22 32z" fill="#4d6f94"/>';
+function run(){p={...RULE};bout=1;owned=[];enter(0)}
+function enter(parts){setup=yard(bout);load(parts)}
+function load(parts){start0=parts;s=begin(setup,p.hull,parts,p);menu=null;Y.innerHTML='<div id="press"><span></span></div>';draw();turn('Yard '+bout+' of 4. Trick the rivals into wrecking each other.')}
+let start0=0;
+function bot(id,k,x){let e=$('b'+id);if(!e){e=document.createElement('div');e.id='b'+id;e.className='bot';e.innerHTML='<div class="hp"></div><svg viewBox="0 0 100 94">'+art(k)+'</svg>';e.style.left=x*W+'%';Y.append(e)}return e}
+const hearts=(n,k)=>(k==='me'?'You ':KIND[k].name+' ')+n;
+function draw(){$('hp').textContent=s.hp+' of '+p.hull;$('parts').textContent=s.parts;$('cool').textContent=s.cool?'Hook and throw ready in '+s.cool:'Hook and throw ready';$('next').textContent=s.next.length?s.next.map(k=>KIND[k].name).join(', '):'nobody';
+ const P=$('press');P.style.left=s.press.x*W+'%';P.firstChild.textContent=s.press.t;
+ Y.querySelectorAll('.cell').forEach(e=>e.remove());const hit={};if(!over(s)){for(const f of s.foes){const y=target(s,f);if(y!==null&&y>=0&&y<N)hit[y]=(hit[y]||0)+(f.k==='B'?p.smash:f.k==='R'?p.charge:p.lob)}if(s.press.t===1)hit[s.press.x]=(hit[s.press.x]||0)+p.crush}
+ for(let x=0;x<N;x++){const c=document.createElement('div');c.className='cell'+(hit[x]?' hit':'');c.style.left=x*W+'%';if(hit[x])c.innerHTML='<em>'+hit[x]+' damage</em>';Y.prepend(c)}
+ const me=bot('me','me',s.x);me.style.left=s.x*W+'%';me.firstChild.textContent=hearts(s.hp,'me');
+ for(const f of s.foes){const e=bot(f.id,f.k,f.x);e.style.left=f.x*W+'%';e.firstChild.textContent=hearts(f.hp,f.k);e.classList.toggle('rev',f.dir<0);e.classList.toggle('aim',!!f.aim)}}
+const who=(o,q=s)=>KIND[q.foes.find(f=>f.x===(o.do==='flip'?q.x+o.d:o.x)).k].name,side=d=>d<0?'left':'right';
+function tell(o){const n=act(s,o,p),mine=n.log.filter(l=>l.t==='hurt'&&l.who==='me').reduce((a,l)=>a+l.n,0),theirs=n.log.filter(l=>l.t==='hurt'&&l.who!=='me').reduce((a,l)=>a+l.n,0);
+ return[o.do==='drive'?'Drive '+side(o.d):o.do==='ram'?'Ram the '+who(o)+', shoving it '+side(o.d):o.do==='hook'?'Hook the '+who(o)+' and drag it to you':o.do==='flip'?'Throw the '+who(o)+' over your head':'Brace: take 1 less from each hit','You take '+mine+'. Rivals take '+theirs+'.']}
+function turn(t){busy=false;opts=options(s);at=0;Y.querySelectorAll('.opt').forEach(e=>e.remove());opts.forEach((o,i)=>{const e=document.createElement('div');e.className='opt'+(o.do==='flip'||o.do==='brace'?' up':'');e.style.left=o.x*W+'%';e.innerHTML='<i>'+VERB[o.do]+'</i>';e.onclick=()=>go(i);Y.append(e)});note=t;mark();tick()}
+let note='';
+function mark(){if(menu){[...$('menu').children].forEach((b,i)=>b.classList.toggle('at',i===at));return}Y.querySelectorAll('.opt').forEach((e,i)=>e.classList.toggle('at',i===at));const[a,b]=tell(opts[at]);$('say').innerHTML='<div>'+a+'</div><small>'+b+(note?' &nbsp; '+note:'')+'</small>'}
+function pop(x,t){const e=document.createElement('div');e.className='pop';e.style.left=x*W+'%';e.textContent=t;Y.append(e);setTimeout(()=>e.remove(),800)}
+const jolt=(e,c)=>{if(!e)return;e.classList.remove(c);void e.offsetWidth;e.classList.add(c);setTimeout(()=>e.classList.remove(c),360)};
+async function go(i){if(busy)return;if(menu)return menu[i][2]();busy=true;clearInterval(timer);const o=opts[i],n=act(s,o,p);Y.querySelectorAll('.opt').forEach(e=>e.remove());const words=[];
+ for(const l of n.log){const e=$('b'+l.who);if(l.t==='move'||l.t==='hook'){e.style.left=l.x*W+'%';await wait(150)}
+  if(l.t==='flip'){e.style.left=l.x*W+'%';jolt(e,'flip');await wait(340)}if(l.t==='ram'){jolt(e,'ram');await wait(110)}
+  if(l.t==='charge'){e.style.left=l.x*W+'%';jolt(e,'ram');await wait(240)}if(l.t==='smash'||l.t==='lob'){jolt(e,'ram');if(!n.log.some(h=>h.t==='hurt'&&h.x===l.x))pop(l.x,'miss');await wait(240)}
+  if(l.t==='crush'){$('press').classList.add('slam');await wait(170);$('press').classList.remove('slam')}
+  if(l.t==='hurt'){jolt(e,'hurt');pop(l.x,'-'+l.n);await wait(190)}if(l.t==='dead'){e.classList.add('dead');words.push(l.why==='crush'?'Crushed: you repair 1.':'Wrecked: you gain a part.');await wait(200);e.remove()}
+  if(l.t==='enter'){const f=n.foes.find(q=>q.id===l.who);if(f)bot(f.id,f.k,f.x)}}
+ s=n;draw();const end=over(s);if(!end)return turn(words.join(' '));
+ if(end==='lost')return ask('You are scrap in yard '+bout+' of 4.',[['Same yard again','Learn from it',()=>load(start0)],['New run','Start from yard 1',run]]);
+ if(bout===4)return ask('You cleared all four yards!',[['Play again','New run',run]]);
+ const left=UP.filter(u=>!owned.includes(u[0])).sort(()=>Math.random()-.5).slice(0,3),can=s.parts>=3;bout++;
+ ask('Yard cleared with '+s.parts+' parts. '+(can?'Spend 3 on one upgrade?':'Upgrades cost 3. Crushed rivals give no parts.'),[...(can?left.map(u=>[u[0],u[1],()=>{u[2](p);owned.push(u[0]);enter(s.parts-3)}]):[]),[can?'Save parts':'Next yard','Yard '+bout,()=>enter(s.parts)]])}
+function ask(t,m){busy=false;menu=m;at=0;$('say').textContent=t;$('menu').innerHTML='';m.forEach(([a,b],i)=>{const e=document.createElement('button');e.innerHTML='<b>'+a+'</b><br>'+b;e.tabIndex=-1;e.onclick=()=>go(i);$('menu').append(e)});const w=m.map(x=>x[2]);m.forEach((x,i)=>x[2]=()=>{$('menu').innerHTML='';menu=null;w[i]()});mark();tick()}
+const len=()=>menu?menu.length:opts.length,step=()=>{at=(at+1)%len();mark()};
+function tick(){clearInterval(timer);if(scan)timer=setInterval(()=>{if(!busy)step()},2200);$('how').textContent=scan?'One switch: Enter selects':'Two switches: Space moves, Enter selects';$('mode').textContent=scan?'Use two switches':'Use one switch'}
+$('mode').onclick=e=>{scan=!scan;e.target.blur();tick()};
+addEventListener('keydown',e=>{if(e.code!=='Space'&&e.code!=='Enter')return;e.preventDefault();if(e.repeat||busy)return;if(e.code==='Space'){step();tick()}else go(at)});run();
+</script></body></html>
