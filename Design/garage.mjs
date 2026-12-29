@@ -1,12 +1,12 @@
-// Over a whole run of four yards, does choosing gear pay? Everyone fights equally well (two turns ahead); only the garage differs.
-import {RULE,CREW,yard,begin,options,act,over} from './yard.mjs';
-const G=+(process.argv[2]||60),mode=process.argv[3],pick=a=>a[Math.random()*a.length|0],names=Object.keys(CREW);
-const value=s=>s.hp<=0?-500+s.turn:s.hp*4+s.parts*2-s.foes.reduce((a,f)=>a+3+f.hp*1.5,0)-s.next.length*9+(over(s)?50:0);
-const fight=(y,kit,mk)=>{const p={...RULE,kit,mk};if(kit[1]===7&&mk[1]>1)p.hull++;let s=begin(y,p.hull,0,p);while(!over(s)&&s.turn<50){let b=-1e9,c=[];for(const o of options(s,p)){const n=act(s,o,p),q=over(n)?value(n):Math.max(...options(n,p).map(z=>value(act(n,z,p))));if(q>b+.01){b=q;c=[o]}else if(q>b-.01)c.push(o)}s=act(s,pick(c),p)}return s};
-const kits=own=>{const o=[];for(const w of[0,3,6])for(const h of[1,4,7])for(const v of[2,5,8])if(own[w]&&own[h]&&own[v])o.push([w,h,v]);return o};
-let won=0,yards=0;for(let g=0;g<G;g++){const own=Array(9).fill(0);own[0]=own[1]=own[2]=1;own[pick([3,4,5,6,7,8])]=1;let kit=[0,1,2],i=0;for(;i<4;i++){const crew=pick(names),y=yard(i+1,Math.random,CREW[crew]),mk=k=>k.map(x=>own[x]>1?2:1);
-  if(mode==='random')kit=pick(kits(own));
-  // A thoughtful player imagines this crew with each build they own.
-  if(mode==='match'){let b=-1;for(const k of kits(own)){let w=0;for(let r=0;r<14;r++)w+=over(fight(yard(i+1,Math.random,CREW[crew]),k,mk(k)))==='won';if(w>b){b=w;kit=k}}}
-  const s=fight(y,kit,mk(kit));if(over(s)!=='won')break;yards++;for(const x of s.got)own[x]++}if(i===4)won++}
-console.log(mode.padEnd(8),'finishes the run',Math.round(won/G*100)+'%','| yards cleared',(yards/G).toFixed(1));
+// Is there a point to the garage? Whole five-yard runs, each with a different habit between yards. node garage.mjs <runs>
+import {PARTS,CREWS,START,YARDS,yard,play,over,met} from './yard.mjs';
+const N=+(process.argv[2]||30),R=n=>Math.random()*n|0;
+const mks=(kit,bag)=>kit.map(p=>bag.filter(q=>q===p).length>1?2:1);
+const kits=bag=>{const u=k=>[...new Set(bag)].filter(p=>PARTS[p].slot===k),o=[];for(const a of u(0))for(const b of u(1))for(const c of u(2))o.push([a,b,c]);return o};
+function run(habit){const bag=[...START];let kit=[...START];for(let i=0;i<3;i++){const p=R(27);if(i===0)bag.push(p)}
+ for(let n=1;n<=YARDS;n++){const y=yard(n,R(n<3?4:8)),all=kits(bag);
+  if(habit==='random')kit=all[R(all.length)];
+  if(habit==='match'){let best=-1;const some=all.length>10?Array.from({length:10},()=>all[R(all.length)]).concat([kit]):all;for(const k of some){let q=0;for(let i=0;i<3;i++){const s=play(y,k,mks(k,bag),1);q+=(over(s)==='won'?10:0)+s.hp}if(q>best){best=q;kit=k}}}
+  const s=play(y,kit,mks(kit,bag),2);if(over(s)!=='won')return n-1;bag.push(...s.got);if(met(s,y))bag.push(R(27))}
+ return YARDS}
+for(const h of(process.argv[3]||'never,random,match').split(',')){const a=Array.from({length:N},()=>run(h));console.log(h.padEnd(8),'cleared all',Math.round(a.filter(x=>x===YARDS).length/N*100)+'%','average yards',(a.reduce((x,y)=>x+y,0)/N).toFixed(2),'stopped at',[0,1,2,3,4].map(k=>a.filter(x=>x===k).length).join('/'))}

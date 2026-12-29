@@ -14,15 +14,15 @@ The weapon is what you do to a rival beside you. The hull is what bracing does. 
 
 | Slot | Part | What it does | Mk 2 adds | Strongest against |
 |---|---|---|---|---|
-| Weapon | Axle hammer | Hits 1, knocks a rival 3 spaces; Bruisers won't budge | 1 more damage | Chargers, close to the saw |
-| Weapon | Grab claw | Hooks far rivals, throws near ones; Lobbers only | Throws hit 1 | Throwers |
+| Weapon | Excavator | Hits 1, knocks a rival 3 spaces; Bruisers won't budge | 1 more damage | Chargers, close to the saw |
+| Weapon | Hydraulic claw | Hooks far rivals, throws near ones; Lobbers only | Throws hit 1 | Throwers |
 | Weapon | Disc saw | Cuts for 3, doesn't move them | 1 more damage | Smashers |
-| Hull | Car bonnet | Brace blocks 1, bounces 2 back | Bounces 3 | Throwers |
+| Hull | Truck grille | Brace blocks 1, bounces 2 back | Bounces 3 | Throwers |
 | Hull | Boiler | Brace blocks 1, blasts both neighbours for 1 | Blasts for 2 | Smashers |
-| Hull | Press plate | Brace blocks everything, then rests | 1 more health | Chargers |
-| Drive | Trolley wheels | Rolls 2 spaces at a time | Rams for 1 | Throwers once Mk 2 |
+| Hull | Roll cage | Brace blocks everything, then rests | 1 more health | Chargers |
+| Drive | Six wheels | Rolls 2 spaces at a time | Rams for 1 | Throwers once Mk 2 |
 | Drive | Tracks | Bulldozes a rival 1 space and hits 1 | 1 more damage | Smashers and Throwers |
-| Drive | Forklift tyres | Swaps places with a rival, then rests | Hits 1 | Chargers |
+| Drive | Spider legs | Swaps places with a rival, then rests | Hits 1 | Chargers |
 
 ## The run
 1. Smash one of three wrecks for its part.
