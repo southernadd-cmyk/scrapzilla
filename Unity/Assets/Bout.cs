@@ -50,15 +50,16 @@ public class Bout
     }
     public static int[] Tell(int mood,double roll)=>Tells[Draw(Mood[mood],roll)];
     public static int Act(int[] tell,double roll)=>Draw(tell,roll);
-    // Better parts sharpen the move they belong to. The rival toughens up as you win.
+    // Better parts sharpen the move they belong to. The rival toughens up as you win and as you gear up.
+    // A weapon improves the interrupt only: when it improved every hit, mashing Strike won.
     public static Bout For(int[] mine,int[] theirs,int wins)
     {
         int a=Roster.Power(mine[0]),b=Roster.Power(mine[1]),c=Roster.Power(mine[2]),x=Roster.Power(theirs[0]),y=Roster.Power(theirs[1]),z=Roster.Power(theirs[2]);
         int up=Math.Max(0,(a-7)/2);
         return new Bout{
-            hull=b==0?10:12+(b-5)/3,foe=Math.Min(20,10+2*wins)+(y-10)/3,
+            hull=b==0?10:12+(b-5)/3,foe=Math.Min(20,10+2*wins)+(y-10)/3+Math.Max(0,(a+b+c-20)/4),
             smash=4+Math.Max(0,(x-6)/3),rush=2+Math.Max(0,(z-4)/4),
-            trade=1+up,stop=3+up,brace=3+Math.Max(0,(b-5)/4),slip=2+Math.Max(0,(c-8)/2)};
+            trade=1,stop=3+up,brace=3+Math.Max(0,(b-5)/4),slip=2+Math.Max(0,(c-8)/2)};
     }
     // Learn its habits in order, then face the unpredictable one.
     public static int MoodOf(int bouts)=>Math.Min(2,bouts%4);

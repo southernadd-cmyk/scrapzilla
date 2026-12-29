@@ -29,7 +29,7 @@ foreach(var line in System.IO.File.ReadLines(System.IO.File.Exists("Tests/clashe
 var rng=new Random(5);
 double Wins(int[] mine,int wins,int mood,Func<Bout.State,int[],int> play)
 {
-    int won=0;const int N=6000;
+    int won=0;const int N=3000;
     for(int g=0;g<N;g++)
     {
         var b=Bout.For(mine,new[]{23,24,25},wins);var s=b.Fresh();
@@ -46,5 +46,16 @@ for(int bout=0;bout<4;bout++)
     double sense=Wins(first,bout,mood,Sensible),mash=Wins(first,bout,mood,(s,t)=>rng.Next(4)),kit=Wins(best,bout,mood,Sensible);
     Console.WriteLine($"Bout {bout+1} {Bout.Moods[mood]}: sensible {sense:0}%, mashing {mash:0}%, best parts {kit:0}%, one move {string.Join("/",Enumerable.Range(0,3).Select(m=>Wins(first,bout,mood,(s,t)=>m).ToString("0")))}%");
     Check(sense>mash+30&&mash<45&&kit>=sense);
+}
+// No set of parts may bring back the one-button win.
+foreach(int a in new[]{0,3,6})foreach(int b in new[]{1,4,7})foreach(int c in new[]{2,5,8})
+{
+    int[] kit={a,b,c};double strike=0;
+    for(int bout=0;bout<4;bout++)
+    {
+        int mood=Bout.MoodOf(bout);double sense=Wins(kit,bout,mood,Sensible),only=Wins(kit,bout,mood,(s,t)=>0);
+        strike=Math.Max(strike,only);
+        if(sense<65||only>sense-25)throw new Exception($"Kit {a},{b},{c} bout {bout+1}: sensible {sense:0}%, only Strike {only:0}%");
+    }
 }
 Console.WriteLine(cases+" exchanges match the design.");

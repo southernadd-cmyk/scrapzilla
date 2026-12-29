@@ -71,6 +71,6 @@ In the full game, the yard map becomes the route between fights: a wreck to smas
 
 ## Build order
 
-1. The new fight in Unity, with body language for each rival move, using today's robots and animations.
+1. **Built.** The new fight in Unity, with body language for each rival move. Better weapons raise Strike's interrupt only: raising every hit made mashing Strike win.
 2. The four-fight run with repair or take-a-part.
 3. The yard map as the route, then more rivals and parts with their own moves.

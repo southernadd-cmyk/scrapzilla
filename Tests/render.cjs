@@ -35,8 +35,8 @@ const fail=m=>{throw Error(m)};
  if(s.cursor===start.cursor&&!s.scan)fail('Scan mode lost');
  const {clash,P}=await import('../Design/rules.mjs');
  // Plays one exchange and holds the game to the design's own arithmetic.
- const trade=async(choose,name)=>{
-  const w=await until(s=>s.mode==='fight'&&!s.busy,'ready to choose'),m=w.heat>=3?3:[2,1,0][w.tell.indexOf(Math.max(...w.tell))];
+ const trade=async(choose,name,forced)=>{
+  const w=await until(s=>s.mode==='fight'&&!s.busy,'ready to choose'),m=forced??(w.heat>=3?3:[2,1,0][w.tell.indexOf(Math.max(...w.tell))]);
   await choose(['Strike','Brace','Slip','Vent'][m]);await until(s=>s.busy,'exchange starts');await page.waitForTimeout(gpu?520:1500);if(name)await shot(name);
   const n=await until(s=>!s.busy,'exchange ends'),[smash,rush,low,stop,brace,slip]=w.power;
   const want=clash({h:w.hp,e:w.rival,arm:w.arm,leg:w.leg,heat:w.heat,up:w.up,last:w.last},m,n.act,{...P,smash,rush,strike:[low,low,stop],brace,slip});
@@ -55,6 +55,8 @@ const fail=m=>{throw Error(m)};
  await pick('Enter cup');await until(s=>s.mode==='briefing','briefing by switch');await pick('Start bout');
  await until(s=>s.mode==='fight','fight by switch');s=await trade(pick);
  await shot('switch');
+ // slipping blindly should lose, and losing should bring you home
+ if(gpu){for(let n=0;n<30&&s.mode==='fight';n++)s=await trade(pick,'',2);await settle();await shot('lost');console.log('Second bout, played badly: now',s.mode);if(s.mode!=='bay'&&s.mode!=='choosing')fail('Bout never ended')}
  console.log('PASS',JSON.stringify({fps:s.fps,tier:s.tier,faults}));
  if(faults)fail('Runtime faults '+faults);
  }finally{await browser.close()}

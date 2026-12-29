@@ -120,7 +120,7 @@ public partial class Yard
             if(t>1.5f){popups.RemoveAt(i);continue;}
             if(!Project(p.at,w,h,out var at))continue;
             float grow=t<.12f?1.7f-5.8f*t:1,a=Mathf.Clamp01((1.5f-t)*2.6f);
-            Line(at.x-160,at.y-40-26*(1-Mathf.Exp(-3*t)),320,p.text,Mathf.RoundToInt(58*grow),Fade(p.color,a),0);
+            Line(at.x-160,Mathf.Max(118,at.y-40-26*(1-Mathf.Exp(-3*t))),320,p.text,Mathf.RoundToInt(58*grow),Fade(p.color,a),0);
         }
     }
     void Update2D()
@@ -216,9 +216,12 @@ public partial class Yard
             }
             // heat: a gamble, so it changes colour the moment it starts paying
             var warm=st.heat>=3?Alarm:st.heat>=2?Amber:Phosphor;
+            Block(px+20,88,344,22,Fade(Ink,.6f));
             Line(px+6,87,78,"HEAT",16,warm,1,false);
             for(int i=0;i<Bout.Limit;i++)Sprite("hud_cell",px+92+i*36,89,42,20,st.heat>i?warm:new Color(1,1,1,.16f));
             Line(px+246,87,130,st.heat>=2?"HITS +"+Bout.Hot:"",16,warm,-1);
+            Block(w-368,92,286,20,Fade(Ink,.72f));
+            if(st.last<Bout.Vent)Block(88,92,280,20,Fade(Ink,.72f));
             if(st.last<Bout.Vent)Line(94,91,268,Bout.Moves[st.last].ToUpper()+" AGAIN COSTS +2 HEAT",15,Ice,-1,false);
             Joint(w-362,"WEAPON",st.arm);Joint(w-222,"DRIVE",st.leg);
         }
