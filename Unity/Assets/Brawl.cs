@@ -5,14 +5,14 @@ using System.Linq;
 // The yard fight's rules, free of graphics. Design/yard.mjs is the same thing for the balance tests; Tests holds one to the other.
 public static class Brawl
 {
-    public const int N=9, Me=-1, Crowd=3, Every=4, Crush=5, Yards=5;
+    public const int N=9, Me=-1, Crowd=3, Every=4, Crush=5, Yards=5, Hold=5, Full=5;
     public class Part { public readonly string id,name,from,does,two; public readonly int slot; public Part(string i,int s,string n,string f,string d,string t){id=i;slot=s;name=n;from=f;does=d;two=t;} }
     public class Kind { public readonly string name,from,does; public readonly int hp,bite; public readonly bool heavy,quick; public Kind(string n,int h,int b,bool y,bool q,string f,string d){name=n;hp=h;bite=b;heavy=y;quick=q;from=f;does=d;} }
     public class Crew { public readonly string name,cast; public Crew(string n,string c){name=n;cast=c;} }
     // Weapon: what you do to a rival. Hull: what bracing does. Drive: how you move. `two` is the Mk 2 improvement.
     public static readonly Part[] Parts={
-        new Part("digger",0,"Excavator","Titan","Hits 1 and knocks a rival 3 spaces","hits 2"),
-        new Part("claw",0,"Hydraulic claw","Crusher","Hooks far rivals, throws near ones over you","throws hit 1"),
+        new Part("digger",0,"Excavator","Titan","Hits 1 and knocks back 3. Heavy ones take 2","hits 1 more"),
+        new Part("claw",0,"Hydraulic claw","Crusher","Hooks far rivals, throws or crushes near ones","throws hit 1"),
         new Part("saw",0,"Disc saw","Ripper","Cuts for 3, does not move them","cuts for 4"),
         new Part("magnet",0,"Magnet","Magnetron","Drags any far rival 2 spaces closer","and hits 1"),
         new Part("burner",0,"Burner","Firestorm","Burns everyone within 3 spaces for 1","burns for 2"),
@@ -22,9 +22,9 @@ public static class Brawl
         new Part("fork",0,"Hay fork","Haywire","Stabs 2 deep, and whoever is behind","stabs for 3"),
         new Part("grille",1,"Truck grille","Crusher","Blocks 1 and bounces 2 back","bounces 3"),
         new Part("boiler",1,"Steam boiler","Whistle","Blocks 1, blasts both sides away for 1","blasts for 2"),
-        new Part("cage",1,"Roll cage","Titan","Blocks everything, then rests","1 more health"),
+        new Part("cage",1,"Roll cage","Titan","Blocks everything, then 1 while it rests","1 more health"),
         new Part("washer",1,"Washing machine","Spin Cycle","Blocks 1, spins both sides to face away","and hits 1"),
-        new Part("telly",1,"Television","Dead Air","Every rival loses its aim, then rests","rests less"),
+        new Part("telly",1,"Television","Dead Air","Every rival loses its aim, then blocks 1","rests less"),
         new Part("fridge",1,"Fridge","Cold Snap","Blocks 1, freezes both sides for a turn","freezes for 2"),
         new Part("toaster",1,"Toaster","Lunchbox","Blocks 1 and repairs 1, then rests","rests less"),
         new Part("battery",1,"Transformer","Blackout","Blocks 1, next hit does 2 more","3 more"),
@@ -43,14 +43,14 @@ public static class Brawl
         {"B",new Kind("Bruiser",5,4,true,false,"Deep Six","Smashes the space in front")},
         {"R",new Kind("Ripper",3,2,false,true,"Ripper","Charges until it hits someone")},
         {"L",new Kind("Lobber",2,2,false,false,"Firestorm","Lobs at where you stood")},
-        {"S",new Kind("Shield",3,2,false,false,"Roadkill","Nothing hurts it from the front")},
+        {"S",new Kind("Shield",3,2,false,false,"Roadkill","First hit from the front only breaks its shield")},
         {"T",new Kind("Whistle",4,3,false,true,"Whistle","Charges hard, then needs a rest")},
         {"P",new Kind("Magnetron",3,1,false,false,"Magnetron","Drags you 2 spaces closer")},
         {"H",new Kind("Dust Devil",3,1,false,false,"Dust Devil","Blows you 2 spaces away")},
         {"M",new Kind("Mender",2,0,false,false,"Spin Cycle","Repairs the others")},
         {"X",new Kind("Toaster",1,3,false,false,"Lunchbox","Blows up both sides, even when wrecked")},
         {"Z",new Kind("Blackout",4,2,false,false,"Blackout","Zaps the spaces 2 away")},
-        {"K",new Kind("Compactor",9,4,true,false,"Titan","The boss: smashes 2 spaces deep")},
+        {"K",new Kind("Compactor",9,3,true,false,"Titan","Boss: smashes 2 deep. Half wrecked, it charges")},
         {"D",new Kind("Fuel drum",1,2,false,false,"","Blows up both sides when hit")}};
     public static readonly Crew[] Crews={new Crew("Smashers","BBSR"),new Crew("Chargers","RRTB"),new Crew("Throwers","LLHB"),new Crew("All sorts","BRLS"),new Crew("Menders","MBSR"),new Crew("Bombers","XXLB"),new Crew("Magnets","PPTS"),new Crew("Live wires","ZZLX")};
     public static readonly Dictionary<string,string> Hazards=new Dictionary<string,string>{
@@ -61,23 +61,25 @@ public static class Brawl
         {"belt","Belt: carries everyone along each turn"},
         {"pit","Open ends: shove rivals off"}};
     public static readonly Dictionary<string,string> Deals=new Dictionary<string,string>{{"clean","Take 2 damage or less"},{"fast","Finish quickly"},{"scrap","Lose 2 rivals to the yard"},{"traitor","Make rivals wreck 2 of their own"}};
+    // What clears a yard. Wrecking everyone always does.
+    public static readonly Dictionary<string,string> Goals=new Dictionary<string,string>{{"wreck","Wreck every rival"},{"hold","Hold the marked space for 5 turns"},{"heist","Collect all 3 crates"},{"boss","Wreck the Compactor"}};
     static int Id(string id)=>Array.FindIndex(Parts,p=>p.id==id);
     public static int[] Start=>new[]{Id("digger"),Id("grille"),Id("wheels")};
 
-    [Serializable] public class Foe { public int id; public string k; public int x,hp,dir,aim=-1,wait,part; public Foe Copy()=>(Foe)MemberwiseClone(); }
-    [Serializable] public class Yard { public int n,crew,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal=""; }
+    [Serializable] public class Foe { public int id; public string k; public int x,hp,dir,aim=-1,wait,bare,part; public Foe Copy()=>(Foe)MemberwiseClone(); }
+    [Serializable] public class Yard { public int n,crew,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal="",goal="wreck"; public int spot=-1; public List<int> crates=new List<int>(),key=new List<int>(); }
     [Serializable] public class State
     {
-        public int x,hp,max,turn,arm,body,legs,charge,press,slam,fuel,oil,wire,belt; public bool pit;
+        public int x,hp,max,turn,arm,body,legs,charge,press,slam,tough,fuel,oil,wire,belt; public bool pit;
         public List<Foe> foes=new List<Foe>(); public List<string> next; public List<int> loot,got=new List<int>();
-        public int made,lost,mates,fell;
-        [NonSerialized] internal int guard,bounce; [NonSerialized] internal bool safe;
+        public int made,lost,mates,fell,spot=-1,held,mom; public string goal="wreck"; public List<int> crates=new List<int>();
+        [NonSerialized] internal int guard,bounce,rise; [NonSerialized] internal bool spent; [NonSerialized] internal bool safe;
         [NonSerialized] internal List<Beat> log=new List<Beat>();
         public Foe On(int at){foreach(var f in foes)if(f.x==at&&f.hp>0)return f;return null;}
         public Foe Who(int id)=>foes.Find(f=>f.id==id);
         internal State Copy()
         {
-            var s=(State)MemberwiseClone();s.foes=foes.Select(f=>f.Copy()).ToList();s.next=new List<string>(next);s.got=new List<int>(got);s.log=new List<Beat>();return s;
+            var s=(State)MemberwiseClone();s.foes=foes.Select(f=>f.Copy()).ToList();s.next=new List<string>(next);s.got=new List<int>(got);s.crates=new List<int>(crates);s.log=new List<Beat>();return s;
         }
         internal int Rivals=>foes.Count(f=>f.k!="D");
     }
@@ -88,7 +90,7 @@ public static class Brawl
     {
         int R(int m)=>(int)(roll()*m);
         T Pick<T>(IList<T> a)=>a[R(a.Count)];
-        var cast=Crews[crew].cast.Select(c=>c.ToString()).ToArray();var all=Hazards.Keys.ToArray();int waves=n+(n>1?1:0);
+        var cast=Crews[crew].cast.Select(c=>c.ToString()).ToArray();var all=Hazards.Keys.ToArray();int waves=n+(n>1?2:0);
         var y=new Yard{n=n,crew=crew};
         y.hazards.Add(n==1?"press":Pick(all));
         if(n>1){string b=Pick(all);while(b==y.hazards[0])b=Pick(all);y.hazards.Add(b);}
@@ -100,25 +102,88 @@ public static class Brawl
         if(y.hazards.Contains("wire"))y.wire=Take();
         if(y.hazards.Contains("drums")){y.drums.Add(Take());y.drums.Add(Take());}
         if(y.hazards.Contains("belt"))y.belt=Pick(new[]{-1,1});
+        y.goal=n==1?"wreck":n==Yards?"boss":Pick(new[]{"wreck","hold","heist"});
+        if(y.goal=="hold")y.spot=Pick(new[]{3,4,5}.Where(x=>x!=y.wire).ToArray());
+        if(y.goal=="heist"){y.crates.Add(Pick(new[]{0,1}));y.crates.Add(Pick(new[]{3,5}));y.crates.Add(Pick(new[]{7,8}));}
         y.kinds.Add(Pick(cast));y.kinds.Add(Pick(cast));y.at.Add(Pick(new[]{0,1}));y.at.Add(Pick(new[]{7,8}));
+        if(n>2){y.kinds.Add(Pick(cast));y.at.Add(Pick(new[]{1-y.at[0],15-y.at[1]}));}
         for(int i=0;i<waves;i++)y.next.Add(Pick(cast));
         if(n==Yards)y.next[y.next.Count-1]="K";
-        for(int i=0;i<waves+2;i++)y.loot.Add(R(Parts.Length));
+        for(int i=0;i<waves+y.kinds.Count;i++)y.loot.Add(R(Parts.Length));
         var d=new List<string>{"clean","fast","traitor"};if(y.press>=0||y.pit)d.Add("scrap");
         y.deal=Pick(d);
         return y;
+    }
+    // A yard is only offered if some gear you own is known to win it, and no gear you own is doomed from the start.
+    static bool Doomed(State s,int[] kit,int[] mk,int d=3)
+    {
+        if(s.hp<=0)return true;
+        if(d==0||Over(s)=="won")return false;
+        foreach(var o in Options(s,kit,mk))if(!Doomed(Act(s,o,kit,mk),kit,mk,d-1))return false;
+        return true;
+    }
+    static bool Solve(Yard y,int[] kit,int[] mk,int mom)
+    {
+        var s=Begin(y,kit,mk,mom);
+        while(Over(s)=="")
+        {
+            double best=-1e9;State go=null;
+            foreach(var o in Options(s,kit,mk))
+            {
+                var a=Act(s,o,kit,mk);double q;
+                if(Over(a)!="")q=Value(a);else{q=-1e9;foreach(var p in Options(a,kit,mk))q=Math.Max(q,Value(Act(a,p,kit,mk)));}
+                if(q>best){best=q;go=a;}
+            }
+            s=go;
+        }
+        return Over(s)=="won";
+    }
+    static double Value(State s)
+    {
+        if(s.hp<=0)return -500+s.turn;
+        double v=s.hp*4+s.got.Count*2+s.charge-s.next.Count*9+(Over(s)!=""?50:0)+s.mom*1.5;
+        foreach(var f in s.foes)if(f.k!="D"){v-=3+f.hp*1.5-(f.wait>0?1:0);if(s.goal=="boss"&&f.k=="K")v-=f.hp*2;}
+        if(s.goal=="boss"&&s.next.Contains("K"))v-=20;
+        if(s.goal=="hold")v+=s.held*7-Math.Abs(s.x-s.spot);
+        if(s.goal=="heist"&&s.crates.Count>0)v-=s.crates.Count*8+s.crates.Min(x=>Math.Abs(x-s.x));
+        return v;
+    }
+    static List<int[]> Kits(List<int> bag,Func<double> roll,int most)
+    {
+        int[] Of(int k)=>bag.Distinct().Where(p=>Parts[p].slot==k).OrderBy(p=>p).ToArray();
+        var all=new List<int[]>();
+        foreach(int a in Of(0))foreach(int b in Of(1))foreach(int c in Of(2))all.Add(new[]{a,b,c});
+        while(all.Count>most)all.RemoveAt((int)(roll()*all.Count));
+        return all;
+    }
+    public static int[] Marks(int[] kit,List<int> bag)=>kit.Select(p=>bag.Count(q=>q==p)>1?2:1).ToArray();
+    public static Yard Fair(int n,int crew,List<int> bag,int mom,Func<double> roll)
+    {
+        Yard y;
+        for(int t=0;t<12;t++)
+        {
+            y=Draw(n,crew,roll);var list=Kits(bag,roll,8);
+            if(list.Any(k=>Doomed(Begin(y,k,Marks(k,bag),mom),k,Marks(k,bag))))continue;
+            var win=list.Find(k=>Solve(y,k,Marks(k,bag),mom));
+            if(win!=null){y.key.AddRange(win);return y;}
+        }
+        // Nothing that hard could be proved winnable, so ease off: fewer rivals, no second hazard.
+        y=Draw(1,crew%4,roll);y.n=n;return y;
     }
     public static int Limit(Yard y)=>10+3*y.next.Count;
     // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
     public static int Tank(Yard y)=>Limit(y)+8;
     public static int Hull(int[] kit,int[] mk)=>4+(Parts[kit[1]].id=="cage"&&mk[1]>1?1:0)+(Parts[kit[2]].id=="stilts"&&mk[2]>1?1:0);
     public static bool Met(State s,Yard y)=>y.deal=="clean"?s.lost<=2:y.deal=="fast"?s.turn<=Limit(y):y.deal=="scrap"?s.fell>=2:s.mates>=2;
-    public static string Over(State s)=>s.hp<=0?"lost":s.Rivals==0&&s.next.Count==0?"won":"";
-    public static State Begin(Yard y,int[] kit,int[] mk)
+    public static string Over(State s)=>s.hp<=0?"lost":s.Rivals==0&&s.next.Count==0||s.goal=="hold"&&s.held>=Hold||s.goal=="heist"&&s.crates.Count==0||s.goal=="boss"&&!s.next.Contains("K")&&!s.foes.Exists(f=>f.k=="K")?"won":"";
+    // Rivals in later yards wear extra armour.
+    public static int Armour(int n)=>n>1?1:0;
+    public static int Health(State s,string k)=>Kinds[k].hp+(k=="D"||k=="X"?0:s.tough);
+    public static State Begin(Yard y,int[] kit,int[] mk,int mom=0)
     {
         int hp=Hull(kit,mk);
-        var s=new State{x=4,hp=hp,max=hp,press=y.press,slam=Every,fuel=Tank(y),oil=y.oil,wire=y.wire,belt=y.belt,pit=y.pit,next=new List<string>(y.next),loot=y.loot,made=y.kinds.Count};
-        Foe New(string k,int x,int id,int part)=>new Foe{id=id,k=k,x=x,hp=Kinds[k].hp,dir=x<4?1:-1,part=part};
+        var s=new State{x=4,hp=hp,max=hp,press=y.press,slam=Every,tough=Armour(y.n),fuel=Tank(y),oil=y.oil,wire=y.wire,belt=y.belt,pit=y.pit,next=new List<string>(y.next),loot=y.loot,made=y.kinds.Count,goal=y.goal,spot=y.spot,crates=new List<int>(y.crates),mom=mom};
+        Foe New(string k,int x,int id,int part)=>new Foe{id=id,k=k,x=x,hp=Health(s,k),dir=x<4?1:-1,part=part};
         for(int i=0;i<y.kinds.Count;i++)s.foes.Add(New(y.kinds[i],y.at[i],i,y.loot[i]));
         for(int i=0;i<y.drums.Count;i++)s.foes.Add(New("D",y.drums[i],90+i,-1));
         return s;
@@ -154,7 +219,8 @@ public static class Brawl
             if(w=="harpoon"&&s.arm==0)Add("spear",d,y);
             if(w=="burner"&&Math.Abs(y-s.x)<=3)Add("burn",d,y);
         }
-        Add("brace",0,s.x);
+        if(s.mom>=Full)Add("over",0,s.x);
+        if(o.Count<5)Add("brace",0,s.x);
         return o;
     }
     static void Note(State s,string t,int who,int x,int n=0,string why="")=>s.log.Add(new Beat{t=t,who=who,x=x,n=n,why=why});
@@ -162,16 +228,20 @@ public static class Brawl
     static void Hurt(State s,Foe f,int n,string why,int? from=null)
     {
         if(n<=0||f.hp<=0)return;
-        if(f.k=="S"&&from!=null&&Math.Sign(from.Value-f.x)==f.dir){Note(s,"block",f.id,f.x);return;}
+        if(f.k=="S"&&from!=null&&Math.Sign(from.Value-f.x)==f.dir&&f.bare==0){f.bare=1;Note(s,"crack",f.id,f.x);return;}
         f.hp-=n;Note(s,"hurt",f.id,f.x,n,why);
+        if(f.k!="D"&&(why=="bump"||why=="crush"||why=="foe"||why=="boom"||why=="wire"))Surge(s);
         if(f.hp<=0)Die(s,f,why);
     }
+    // Momentum: turning the yard and the rivals against each other, or making an attack miss or stopping it dead. One a turn at most.
+    // Any robot can dodge, and Overdrive reaches the whole yard, so no rival is ever out of reach for good.
+    static void Surge(State s){if(s.rise<1&&s.mom<Full&&!s.spent){s.rise++;s.mom++;Note(s,"surge",Me,s.x,s.mom);}}
     static void Die(State s,Foe f,string why)
     {
         f.hp=0;Note(s,"dead",f.id,f.x,f.part,why);
         if(f.k=="D"){Boom(s,f);return;}
         // What the yard takes, you can't keep.
-        if(why=="crush"||why=="fall"){s.fell++;if(why=="crush"&&s.hp>0)s.hp=Math.Min(s.max,s.hp+1);}
+        if(why=="crush"||why=="fall"){s.fell++;if(why=="fall")Surge(s);if(why=="crush"&&s.hp>0)s.hp=Math.Min(s.max,s.hp+1);}
         else s.got.Add(f.part);
         if(why=="foe")s.mates++;
         if(f.k=="X")Boom(s,f);
@@ -190,7 +260,7 @@ public static class Brawl
         if(s.hp<=0)return;
         if(s.safe&&(why=="crush"||why=="wire"||why=="boom"))n=0;else if(why!="bump"&&why!="fuel")n=Math.Max(0,n-s.guard);
         if(by!=null&&s.bounce>0)Hurt(s,by,s.bounce,"bounce");
-        if(n==0){Note(s,"block",Me,s.x);return;}
+        if(n==0){Note(s,"block",Me,s.x);if(why=="foe")Surge(s);return;}
         s.hp=Math.Max(0,s.hp-n);s.lost+=n;Note(s,"hurt",Me,s.x,n,why);
     }
     // Put a robot somewhere; oil carries it one further.
@@ -217,6 +287,7 @@ public static class Brawl
     }
     static void Drag(State s,Foe f,int d,int n){for(int i=0;i<n&&f.hp>0&&Free(s,f.x+d);i++)Put(s,f,f.x+d,d);}
     static void Turn(Foe f){f.dir=-f.dir;if(f.k=="L"&&f.aim>=0){f.aim=2*f.x-f.aim;if(!In(f.aim))f.aim=-1;}}
+    public static bool Angry(Foe f)=>f.k=="K"&&f.hp<=4;
     // The spaces a rival will hit if nothing changes. Off the line means a charge that meets nobody.
     public static int[] Cells(State s,Foe f)
     {
@@ -225,7 +296,7 @@ public static class Brawl
         {
             case "L":return new[]{f.aim};
             case "B":case "S":return new[]{f.x+f.dir};
-            case "K":return new[]{f.x+f.dir,f.x+2*f.dir};
+            case "K":if(Angry(f))break;return new[]{f.x+f.dir,f.x+2*f.dir};
             case "X":return new[]{f.x-1,f.x+1};
             case "Z":return new[]{f.x-2,f.x+2};
         }
@@ -235,7 +306,7 @@ public static class Brawl
     public static State Act(State old,Option o,int[] kit,int[] mk,bool half=false)
     {
         var s=old.Copy();string w=Parts[kit[0]].id,h=Parts[kit[1]].id,v=Parts[kit[2]].id;int a=mk[0],b=mk[1],c=mk[2],d=o.d,first=s.x;
-        s.turn++;if(s.arm>0)s.arm--;if(s.body>0)s.body--;if(s.legs>0)s.legs--;s.guard=0;s.bounce=0;s.safe=v=="stilts";
+        s.turn++;if(s.arm>0)s.arm--;if(s.body>0)s.body--;if(s.legs>0)s.legs--;s.guard=0;s.bounce=0;s.rise=0;s.spent=false;s.safe=v=="stilts";
         var near=d!=0?s.On(s.x+d):null;
         int Blow(int n){int t=n+s.charge;s.charge=0;return t;}
         void Tidy()=>s.foes.RemoveAll(f=>f.hp<=0);
@@ -248,14 +319,14 @@ public static class Brawl
                 if(f!=null&&v=="wheels"&&c>1)Hurt(s,f,1,"ram",s.x);
                 if(f!=null&&v=="roller")Hurt(s,f,c,"ram",s.x);
                 if(f!=null&&v=="ram")Hurt(s,f,Blow(1+c),"ram",s.x);
-                if(back!=null&&v=="tractor"&&back.hp>0){Hurt(s,back,c,"tow");if(back.hp>0)Drag(s,back,d,Math.Abs(s.x-first));}
+                if(back!=null&&v=="tractor"&&back.hp>0){Hurt(s,back,c,"tow");if(back.hp>0&&!Kinds[back.k].heavy)Drag(s,back,d,Math.Abs(s.x-first));}
                 break;
             }
             case "brace":
             {
-                Note(s,"brace",Me,s.x,h=="cage"&&s.body>0?0:1,h);var both=new[]{s.On(s.x-1),s.On(s.x+1)};
-                if(h=="cage"){if(s.body==0){s.guard=99;s.body=4;}}
-                else if(h=="telly"){if(s.body==0){foreach(var f in s.foes)if(f.aim>=0){f.aim=-1;f.wait=Math.Max(f.wait,1);}s.body=5-b;}}
+                Note(s,"brace",Me,s.x,1,h);var both=new[]{s.On(s.x-1),s.On(s.x+1)};
+                if(h=="cage"){if(s.body==0){s.guard=99;s.body=4;}else s.guard=1;}
+                else if(h=="telly"){if(s.body==0){foreach(var f in s.foes)if(f.aim>=0){f.aim=-1;f.wait=Math.Max(f.wait,1);}s.body=5-b;}else s.guard=1;}
                 else s.guard=1;
                 if(h=="grille")s.bounce=1+b;
                 if(h=="toaster"&&s.body==0){s.hp=Math.Min(s.max,s.hp+1);s.body=6-b;}
@@ -263,9 +334,20 @@ public static class Brawl
                 if(h=="boiler")for(int i=0;i<2;i++)if(both[i]!=null){Hurt(s,both[i],b,"blast");if(both[i].hp>0)Shove(s,both[i],i==1?1:-1,2,1);}
                 if(h=="washer")foreach(var f in both)if(f!=null){Turn(f);Note(s,"turn",f.id,f.x);Hurt(s,f,b-1,"blast");}
                 if(h=="fridge")foreach(var f in both)if(f!=null){f.wait=b;Note(s,"freeze",f.id,f.x);}
-                if(h=="vacuum")for(int e=-1;e<=1;e+=2){int y=s.x+e;while(In(y)&&s.On(y)==null)y+=e;var f=s.On(y);if(f!=null){Drag(s,f,-e,2);Hurt(s,f,b-1,"blast");}}
+                if(h=="vacuum")for(int e=-1;e<=1;e+=2){int y=s.x+e;while(In(y)&&s.On(y)==null)y+=e;var f=s.On(y);if(f!=null){if(!Kinds[f.k].heavy)Drag(s,f,-e,2);Hurt(s,f,b-1,"blast");}}
                 break;
             }
+            // Overdrive: everyone on both sides takes 2 and is hurled outwards, farthest first, and nothing touches you this turn.
+            case "over":
+                Note(s,"over",Me,s.x);s.mom=0;s.spent=true;s.guard=99;
+                for(int e=-1;e<=1;e+=2)
+                    foreach(var f in s.foes.Where(f=>f.hp>0&&Math.Sign(f.x-s.x)==e).OrderBy(f=>-f.x*e).ToArray())
+                    {
+                        if(f.hp<=0)continue;
+                        Hurt(s,f,2,"over");
+                        if(f.hp>0&&f.k!="D"&&!Kinds[f.k].heavy)Shove(s,f,e,3,2);
+                    }
+                break;
             case "throw":Note(s,"throw",near.id,s.x-d);near.x=s.x-d;s.arm=2;Hurt(s,near,a-1,"throw");break;
             case "hook":{var f=s.On(o.x);Note(s,"hook",f.id,s.x+d);f.x=s.x+d;s.arm=2;break;}
             case "pull":{var f=s.On(o.x);Note(s,"pull",f.id,f.x);Drag(s,f,-d,2);Hurt(s,f,a-1,"hit",s.x);break;}
@@ -276,7 +358,7 @@ public static class Brawl
             case "burn":{Note(s,"burn",Me,s.x+3*d);int n=Blow(a);for(int i=1;i<=3;i++){var f=s.On(s.x+i*d);if(f!=null)Hurt(s,f,n,"hit",s.x);}break;}
             case "stab":{Note(s,"stab",Me,near.x);int n=Blow(1+a);var g=s.On(near.x+d);Hurt(s,near,n,"hit",s.x);if(g!=null)Hurt(s,g,n,"hit",s.x);break;}
             default:
-                Note(s,o.act,Me,near.x);Hurt(s,near,Blow(o.act=="cut"?2+a:o.act=="punch"?1:a),"hit",s.x);
+                Note(s,o.act,Me,near.x);Hurt(s,near,Blow(o.act=="cut"?2+a:o.act=="punch"?2:o.act=="knock"&&Kinds[near.k].heavy?1+a:a),"hit",s.x);
                 if(near.hp<=0)break;
                 if(o.act=="knock"&&!Kinds[near.k].heavy)Shove(s,near,d,3,2);
                 if(o.act=="spin"){Turn(near);Note(s,"turn",near.id,near.x);}
@@ -312,14 +394,19 @@ public static class Brawl
             var f=s.On(s.press);if(f!=null)Hurt(s,f,Crush,"crush");
             s.slam=Every;Tidy();
         }
+        if(s.hp>0)
+        {
+            if(s.goal=="hold"&&s.x==s.spot){s.held++;Note(s,"hold",Me,s.x,s.held);}
+            if(s.goal=="heist"&&s.crates.Remove(s.x))Note(s,"crate",Me,s.x,s.crates.Count);
+        }
         if(s.hp>0&&Over(s)!="won"){if(s.fuel>0)s.fuel--;else HurtMe(s,1,"fuel",null);}
-        if(s.hp>0&&s.next.Count>0&&s.Rivals<Crowd)
+        if(s.hp>0&&Over(s)!="won"&&s.next.Count>0&&s.Rivals<Crowd)
         {
             int e=s.x<=4?N-1:0,x=Free(s,e)?e:N-1-e;
             if(Free(s,x))
             {
                 string k=s.next[0];s.next.RemoveAt(0);
-                s.foes.Add(new Foe{id=s.made,k=k,x=x,hp=Kinds[k].hp,dir=x>0?-1:1,part=s.loot[s.made]});
+                s.foes.Add(new Foe{id=s.made,k=k,x=x,hp=Health(s,k),dir=x>0?-1:1,part=s.loot[s.made]});
                 Note(s,"enter",s.made,x);s.made++;
             }
         }
@@ -333,17 +420,19 @@ public static class Brawl
         {
             var list=Cells(s,f);f.aim=-1;
             if(f.k=="X"){Die(s,f,"fuse");return;}
-            if(f.k=="R"||f.k=="T")
+            if(f.k=="R"||f.k=="T"||f.k=="K"&&list.Length==1)
             {
                 int y=list[0];f.x=y-f.dir;Note(s,"charge",f.id,f.x);
                 if(!In(y)){if(s.pit){Note(s,"fall",f.id,y);Die(s,f,"fall");}else Hurt(s,f,1,"wall");}
                 if(f.k=="T")f.wait=1;
             }
             else Note(s,f.k=="L"?"lob":f.k=="P"?"yank":f.k=="H"?"blow":f.k=="Z"?"zap":"smash",f.id,list[list.Length-1]);
+            bool hit=false;
             foreach(int y in list)
             {
                 if(y==s.x)
                 {
+                    hit=true;
                     HurtMe(s,q.bite,"foe",f);
                     if(f.hp<=0||s.hp<=0)continue;
                     if(f.k=="P")for(int i=0;i<2&&Free(s,s.x-f.dir);i++)PutMe(s,s.x-f.dir,-f.dir);
@@ -351,10 +440,11 @@ public static class Brawl
                     continue;
                 }
                 var g=s.On(y);if(g==null)continue;
-                Hurt(s,g,q.bite,"foe",f.x);if(g.hp<=0)continue;
+                hit=true;Hurt(s,g,q.bite,"foe",f.x);if(g.hp<=0)continue;
                 if(f.k=="P")Drag(s,g,-f.dir,2);
                 if(f.k=="H")Shove(s,g,f.dir,2,1);
             }
+            if(!hit&&s.hp>0){Note(s,"miss",f.id,f.x);Surge(s);}
             return;
         }
         int to=Math.Sign(s.x-f.x),far=Math.Abs(s.x-f.x);
@@ -362,13 +452,13 @@ public static class Brawl
         void Aim(){f.aim=s.x;Note(s,"aim",f.id,f.x);}
         if(f.k=="M")
         {
-            var g=s.foes.Find(e=>e!=f&&e.hp>0&&e.k!="D"&&e.hp<Kinds[e.k].hp);
+            var g=s.foes.Find(e=>e!=f&&e.hp>0&&e.k!="D"&&e.hp<Health(s,e.k));
             if(g!=null){g.hp++;Note(s,"mend",g.id,g.x,1);}else if(far<=2)Go(-to);
             return;
         }
         f.dir=to;
         if(f.k=="B"||f.k=="S"||f.k=="X"){if(far==1)Aim();else Go(to);}
-        else if(f.k=="K"){if(far<=2)Aim();else Go(to);}
+        else if(f.k=="K"){if(far<=2||Angry(f))Aim();else Go(to);}
         else if(f.k=="Z"){if(far==2)Aim();else if(far>2)Go(to);else if(!Go(-to))Aim();}
         else if(far>1||!Go(-to))Aim();
     }

@@ -16,12 +16,22 @@ public partial class Yard
         var weapon=Brawl.Parts[run.kit[0]];var hull=Brawl.Parts[run.kit[1]];var drive=Brawl.Parts[run.kit[2]];
         switch(o.act)
         {
+            case "over":return "Hurls everyone outwards for 2, and nothing can touch you";
             case "drive":return "Move "+Mathf.Abs(o.x-st.x)+(Mathf.Abs(o.x-st.x)==1?" space":" spaces");
-            case "brace":return Resting?hull.name+" is resting for "+(st.body-1)+" more":hull.does;
-            case "punch":return "A plain hit for 1";
+            case "brace":return Resting?hull.name+" is resting for "+(st.body-1)+" more, so it blocks 1":hull.does;
+            case "punch":return "A plain hit for 2";
             case "push":case "swap":case "leap":return drive.does;
         }
         return weapon.does;
+    }
+    // What this turn does for you besides damage: progress on the yard's goal, and Momentum.
+    string Gain(Brawl.Option o)
+    {
+        var n=Brawl.Act(st,o,run.kit,Marks);string s="";
+        if(n.held>st.held)s+=", holds "+n.held+" of "+Brawl.Hold;
+        if(n.crates.Count<st.crates.Count)s+=", takes a crate";
+        if(n.mom>st.mom)s+=", +"+(n.mom-st.mom)+" Momentum";
+        return s;
     }
     // Exactly what this turn does to everybody: nothing in a yard is left to chance.
     string Result(Brawl.Option o)
@@ -85,7 +95,7 @@ public partial class Yard
     string Situation()
     {
         var list=st.foes.Where(f=>f.k!="D").OrderBy(f=>Mathf.Abs(f.x-st.x)).Select(f=>Name(f.k)+" "+Mathf.Abs(f.x-st.x)+(f.x<st.x?" left":" right")+(f.aim>=0?" about to strike":""));
-        return "Your health "+st.hp+". "+(st.fuel<=4?st.fuel>0?"Fuel for "+st.fuel+" turns. ":"Out of fuel. ":"")+string.Join(". ",list)+". ";
+        return "Your health "+st.hp+". "+(st.fuel<=4?st.fuel>0?"Fuel for "+st.fuel+" turns. ":"Out of fuel. ":"")+(st.goal=="hold"?"Held "+st.held+" of "+Brawl.Hold+", marked space "+(st.x==st.spot?"is yours":Mathf.Abs(st.x-st.spot)+(st.spot<st.x?" left":" right"))+". ":st.goal=="heist"?st.crates.Count+" crates left: "+string.Join(", ",st.crates.Select(c=>c==st.x?"here":Mathf.Abs(c-st.x)+(c<st.x?" left":" right")))+". ":"")+(st.mom>0?"Momentum "+st.mom+" of "+Brawl.Full+". ":"")+string.Join(". ",list)+". ";
     }
     void SpeakChoice()
     {

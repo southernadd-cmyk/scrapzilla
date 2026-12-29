@@ -153,8 +153,8 @@ public partial class Yard
             if(p.Key==Brawl.Me){Hearts(at.x,at.y-14,a.hp,st.max,a.hp<=1?Alarm:Phosphor);Line(at.x-60,at.y-36,120,"YOU",17,Phosphor,0);continue;}
             if(a.k=="D"){Line(at.x-60,at.y-22,120,"FUEL",15,Alarm,0,false);continue;}
             var kind=Brawl.Kinds[a.k];
-            Hearts(at.x,at.y-14,a.hp,kind.hp,Amber);
-            Line(at.x-60,at.y-36,120,kind.name.ToUpper(),17,Color.white,0);
+            Hearts(at.x,at.y-14,a.hp,Brawl.Health(st,a.k),Amber);
+            Line(at.x-70,at.y-36,140,kind.name.ToUpper()+(a.bare?" / OPEN":a.k=="K"&&a.hp<=4?" / ENRAGED":""),17,a.k=="K"&&a.hp<=4?Alarm:Color.white,0);
             Line(at.x-50,at.y-52,100,a.wait>0?"STUNNED":Brawl.Parts[a.part].name,15,a.wait>0?Ice:Amber,0,false);
         }
         if(ram&&Project(Spot(st.press)+new Vector3(0,5.75f,0),w,h,out var top))
@@ -168,6 +168,8 @@ public partial class Yard
             if(Project(Spot(x)+new Vector3(0,.05f,1.75f),w,h,out var p))Line(p.x-60,p.y-24,120,word,15,Amber,0,false);
         }
         if(st.oil>=0)Sign(st.oil,"OIL");
+        if(st.goal=="hold")Sign(st.spot,"HOLD "+st.held+" OF "+Brawl.Hold);
+        foreach(int c in st.crates)Sign(c,"CRATE");
         if(st.wire>=0)Sign(st.wire,"LIVE WIRE");
         if(st.belt!=0)Sign(st.belt>0?7.2f:.8f,st.belt>0?"BELT MOVES RIGHT":"BELT MOVES LEFT");
         if(st.pit){Sign(-.75f,"DROP");Sign(8.75f,"DROP");}
@@ -200,7 +202,7 @@ public partial class Yard
         if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
         var k=new System.HashCode();
         k.Add((int)stage);k.Add(resolving);k.Add(settings);k.Add(smashing);k.Add(scan);k.Add(cursor);k.Add(stage==Stage.Fight?1:lit);k.Add(note);
-        k.Add(run.bag.Count);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
+        k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
         foreach(var c in Choices())k.Add(c);
         int now=k.ToHashCode();
         if(!onBlack||onBlack.width!=Screen.width||onBlack.height!=Screen.height||!onBlack.IsCreated())
@@ -240,7 +242,7 @@ public partial class Yard
         }
         if(settings||stage!=Stage.Fight)
         {
-            if(stage<=Stage.Road&&!settings)Card(w,h);
+            if((stage<=Stage.Road||stage==Stage.Salvage)&&!settings)Card(w,h);
             Commands(w,h);
         }
     }
@@ -265,9 +267,15 @@ public partial class Yard
         if(st.charge>0)wait+="Next hit +"+st.charge+".";
         Line(28,40,460,wait==""?"All parts ready":wait,18,wait==""?Fade(Phosphor,.85f):Amber,-1,false);
         Line(28,62,460,st.fuel>0?"Fuel for "+st.fuel+(st.fuel==1?" turn":" turns"):"OUT OF FUEL: lose 1 health a turn",18,st.fuel<=4?Alarm:Fade(Ice,.8f),-1,false);
-        Line(w-488,8,460,st.next.Count==0?"NO MORE COMING":st.next.Count+" MORE COMING: "+string.Join(", ",st.next.Take(3).Select(Name))+(st.next.Count>3?"...":""),20,Ice,1,false);
+        bool full=st.mom>=Brawl.Full;
+        Line(28,86,200,full?"OVERDRIVE READY":"MOMENTUM",18,full?Amber:Fade(Phosphor,.85f),-1,full);
+        for(int i=0;i<Brawl.Full;i++)Sprite("hud_cell",(full?166:122)+i*21,91,25,18,i<st.mom?full?Amber:Phosphor:new Color(1,1,1,.16f));
+        string goal=Brawl.Goals[st.goal].ToUpper();
+        if(st.goal=="hold")goal+="  ("+st.held+" OF "+Brawl.Hold+")";if(st.goal=="heist")goal+="  ("+(3-st.crates.Count)+" OF 3)";
+        Line(w-488,6,460,goal,24,Amber,1);
+        Line(w-488,34,460,st.next.Count==0?"NO MORE COMING":st.next.Count+" MORE COMING: "+string.Join(", ",st.next.Take(3).Select(Name))+(st.next.Count>3?"...":""),18,Ice,1,false);
         bool met=Brawl.Met(st,run.yard);
-        Line(w-488,34,460,"BONUS PART: "+Deal(run.yard)+"  ("+DealProgress()+")",18,met?Phosphor:Fade(Ice,.6f),1,false);
+        Line(w-488,56,460,"BONUS PART: "+Deal(run.yard)+"  ("+DealProgress()+")",18,met?Phosphor:Fade(Ice,.6f),1,false);
         if(resolving){Line(20,h-80,w-40,note.ToUpper(),34,Color.white,0);return;}
         int at=Mathf.Min(cursor,options.Count-1);var say=Detail(at);
         bool bad=say[1].ToLower().Contains("you take")||say[1].ToLower().Contains("you are wrecked");
@@ -284,9 +292,20 @@ public partial class Yard
         {
             var y=road?run.roads[Mathf.Min(cursor,1)]:run.yard;
             over=(road?(cursor==0?"LEFT ROAD":"RIGHT ROAD"):"NEXT")+"  /  YARD "+y.n+" OF "+Brawl.Yards;head=Brawl.Crews[y.crew].name;
-            foreach(char c in Brawl.Crews[y.crew].cast.Distinct().Concat(y.n==Brawl.Yards?"K":""))rows.Add(new[]{Name(c.ToString()),Brawl.Kinds[c.ToString()].does});
+            rows.Add(new[]{"To clear it",Brawl.Goals[y.goal]});
+            foreach(var g in Lineup(y))rows.Add(new[]{Name(g.Key)+(g.Count()>1?" x"+g.Count():""),Brawl.Kinds[g.Key].does});
             foreach(var z in y.hazards){var t=Brawl.Hazards[z].Split(':');rows.Add(new[]{t[0],char.ToUpper(t[1].Trim()[0])+t[1].Trim().Substring(1)});}
             rows.Add(new[]{"Bonus part",Deal(y)});
+        }
+        else if(stage==Stage.Salvage)
+        {
+            over="CHOOSE "+run.picks+" TO KEEP";head="Salvage";
+            if(cursor<run.salvage.Count)
+            {
+                int p=run.salvage[cursor];var part=Brawl.Parts[p];var worn=Brawl.Parts[run.kit[part.slot]];
+                rows.Add(new[]{Slots[part.slot],part.name,part.does,Worth(p)});
+                rows.Add(new[]{Slots[part.slot]+" fitted now",Title(run.kit[part.slot]),worn.does,Mk(run.kit[part.slot])>1?"Mk 2: "+worn.two:"Second copy: "+worn.two});
+            }
         }
         else
         {
@@ -298,7 +317,7 @@ public partial class Yard
                 rows.Add(new[]{Slots[i],Title(p),part.does,Mk(p)>1?"Mk 2: "+part.two:"Second copy: "+part.two});
             }
         }
-        const float pw=402;float x=w-pw-26,row=look?41:96,ph=86+rows.Count*row+8,y0=Mathf.Max(78,(h-170-ph)/2+40);
+        const float pw=402;float x=w-pw-26,row=look?34:96,ph=86+rows.Count*row+8,y0=Mathf.Max(78,(h-170-ph)/2+40);
         Plate(x,y0,pw,ph,Fade(Ink,.84f),Fade(look?Amber:Phosphor,.75f));
         Line(x+22,y0+8,pw-44,over,17,look?Amber:Phosphor,-1,false);
         Line(x+22,y0+26,pw-44,head.ToUpper(),42,Color.white);
@@ -307,7 +326,7 @@ public partial class Yard
             float at=y0+84+i*row;var r=rows[i];bool on=!look&&i==cursor;
             if(on)Block(x+10,at+2,pw-20,row-4,Fade(Amber,.20f));
             Block(x+22,at,pw-44,1,Fade(look?Amber:Phosphor,.28f));
-            if(r.Length==2){Line(x+22,at+5,118,r[0].ToUpper(),17,Amber,-1,false);Line(x+144,at+4,pw-166,r[1],19,Color.white,-1,false);continue;}
+            if(r.Length==2){Line(x+22,at+3,118,r[0].ToUpper(),17,Amber,-1,false);Line(x+144,at+2,pw-166,r[1],19,Color.white,-1,false);continue;}
             Line(x+22,at+3,pw-44,r[0].ToUpper(),15,on?Amber:Phosphor,-1,false);
             Line(x+22,at+18,pw-44,r[1],27,Color.white);
             Line(x+22,at+47,pw-44,r[2],18,Ice,-1,false);
@@ -331,7 +350,7 @@ public partial class Yard
                     Plate(r.x-swell,r.y-swell,r.width+swell*2,r.height+swell*2,Amber,new Color(1,.93f,.72f,1));
                 }
                 else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.78f),Fade(Phosphor,.42f));
-                string sub=stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:"";
+                string sub=stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:stage==Stage.Salvage&&i<run.salvage.Count?Worth(run.salvage[i]).Split(':')[0]:"";
                 Line(r.x+12,r.y+(sub==""?18:8),r.width-24,list[i].ToUpper(),28,hot?Ink:Color.white,0,true,!hot);
                 if(sub!="")Line(r.x+10,r.y+41,r.width-20,sub,18,hot?Ink:Ice,0,false,!hot);
                 if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Amber);

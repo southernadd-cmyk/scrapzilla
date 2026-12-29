@@ -29,7 +29,7 @@ const fail=m=>{throw Error(m)};
  const pick=async name=>{for(let n=0;n<9;n++){const s=await until(ready,'idle');if(s.choices[s.cursor]===name){await key('Enter');return}const was=s.cursor;await key('Space');await until(q=>q.cursor!==was,'space moves')}fail('Never reached '+name)};
  const settle=()=>page.waitForTimeout(gpu?2600:5000);
  const rules=await import('../Design/yard.mjs');
- const plain=s=>{const{log,guard,bounce,safe,...r}=s;const sort=o=>Array.isArray(o)?o.map(sort):o&&typeof o==='object'?Object.fromEntries(Object.keys(o).sort().map(k=>[k,sort(o[k])])):o;return JSON.stringify(sort(r))};
+ const plain=s=>{const{log,guard,bounce,safe,rise,spent,...r}=s;const sort=o=>Array.isArray(o)?o.map(sort):o&&typeof o==='object'?Object.fromEntries(Object.keys(o).sort().map(k=>[k,sort(o[k])])):o;return JSON.stringify(sort(r))};
  // Plays one turn and holds the game to the design, robot by robot.
  let turns=0;const seen=new Set();
  const go=async(choose,name,wild)=>{
@@ -42,7 +42,7 @@ const fail=m=>{throw Error(m)};
   const over=rules.over(n);turns++;
   const g=await until(s=>over?s.mode!=='fight':!s.busy,'turn ends');
   if(!over&&plain(g.fight)!==plain(n))fail('Turn wrong\n'+JSON.stringify(o)+'\nwas  '+plain(w.fight)+'\ngot  '+plain(g.fight)+'\nwant '+plain(n));
-  if(over==='won'&&!['road','champion'].includes(g.mode)||over==='lost'&&g.mode!=='lost')fail('Wrong ending '+over+' '+g.mode);
+  if(over==='won'&&!['road','salvage','champion'].includes(g.mode)||over==='lost'&&g.mode!=='lost')fail('Wrong ending '+over+' '+g.mode);
   return g};
  await open();let s=await until(s=>s.mode==='wreck','three wrecks');await settle();await shot(label);
  const find=s.choices[0];await click(find);await page.waitForTimeout(1300);await shot('drive');
@@ -56,13 +56,15 @@ const fail=m=>{throw Error(m)};
  console.log('First yard:',turns,'turns, now',s.mode,'|',s.note);
  // Carry on through the run, changing gear between yards.
  for(let y=2;gpu&&y<=5;y++){
-  if(s.mode==='lost'){await settle();await shot('lost');await click('Try again')}
-  else if(s.mode==='road'){await settle();await shot('road'+y);await click(y%2?'Left road':'Right road')}else break;
+  if(s.mode==='lost'){await settle();await shot('lost');if(!/dragged out|keep your gear/.test(s.note))fail('No word on what the loss left you');if(!/can be won with/.test(s.details[0]))fail('No hint after losing '+s.details[0]);await click('Try again')}
+ // Salvage: keep two of what was recovered, one at a time.
+  if(s.mode==='salvage'){await settle();await shot('salvage'+y);for(let k=0;k<2;k++){s=await until(s=>s.mode==='salvage'&&!s.busy,'salvage');const bag=s.bag.length,name=s.choices[0];await click(name);s=await until(s=>s.bag.length===bag+1,'part kept');if(rules.PARTS[s.bag[bag]].name!==name)fail('Kept the wrong part')}s=await until(s=>s.mode==='road','roads after salvage')}
+  if(s.mode==='road'){if(s.details.slice(0,2).some(d=>!/Rivals: /.test(d)))fail('A road hides its rivals');await settle();await shot('road'+y);await click(y%2?'Left road':'Right road')}else if(s.mode==='champion')break;
   s=await until(s=>s.mode==='garage'&&!s.busy,'garage');for(const slot of ['Weapon','Hull','Drive'])if(Math.random()<.6)await click(slot);
   await settle();await shot('garage'+y);await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'next fight');await settle();await shot('yard'+y);const from=turns;
   while(s.mode==='fight'&&turns-from<45)s=await go(click,turns-from<4?'yard'+y+'-'+(turns-from+1):'');
   if(s.mode==='fight')fail('Yard never ended');
-  console.log('Yard',s.yard.n,'by',rules.CREWS[s.yard.crew].name,s.yard.hazards.join('+'),':',turns-from,'turns, now',s.mode,'|',s.note)}
+  console.log('Yard',s.yard.n,s.yard.goal,'by',rules.CREWS[s.yard.crew].name,s.yard.hazards.join('+'),':',turns-from,'turns, now',s.mode,'|',s.note)}
  // two switches: Space moves, Enter selects, nothing advances by itself. The run is still there after a reload.
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
  await click('Controls');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('New run');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
