@@ -83,6 +83,7 @@ public partial class Yard
             rb.linearVelocity-=hero.right*Mathf.Max(0,Vector3.Dot(rb.linearVelocity,hero.right)-.55f);
             rb.angularVelocity=Random.onUnitSphere*7;
         }
+        shade.Track(wreck);shade.Refresh();shade.focus=aim;
         Strike(wreck,contact-hero.forward*.8f,hero.forward,0,true);popups.Clear();
         Kickup(aim,16,2.4f);
         start=Time.time;

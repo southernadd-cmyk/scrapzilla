@@ -6,6 +6,7 @@ public partial class Yard
 {
     Site site;
     Lens lens;
+    Shade shade;
     Material concrete, wall, dirty, cracked, sheet, rustplate, plate, beam, yellow, dark, glowWarm, glowRed, frame;
     Material[] cans;
     static readonly Vector3 HeroMark=new Vector3(-2.1f,0,20.7f), FoeMark=new Vector3(1.45f,0,26.3f);
@@ -25,8 +26,8 @@ public partial class Yard
         sun.type=LightType.Directional;
         sun.transform.eulerAngles=new Vector3(27,-79,0);
         sun.color=new Color(1,.86f,.69f);sun.intensity=2.9f;
-        sun.shadows=LightShadows.Soft;sun.shadowStrength=.97f;sun.shadowBias=.035f;sun.shadowNormalBias=.35f;
-        lens.key=sun;lens.sun=-sun.transform.forward;
+        sun.shadows=LightShadows.None;sun.shadowStrength=.97f;
+        shade=cam.gameObject.AddComponent<Shade>();shade.sun=sun;lens.shade=shade;lens.sun=-sun.transform.forward;
         RenderSettings.sun=sun;
         RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Trilight;
         RenderSettings.ambientSkyColor=new Color(.60f,.70f,.82f);
@@ -64,6 +65,7 @@ public partial class Yard
         Floor(set);
         Hall();ScarWall();ArenaDressing();Perimeter();AssemblyShed();Horizon();Greenery();
         site.Finish(set);
+        shade.Still(set);
         Wrecks();
         StartAir();
     }
@@ -81,6 +83,7 @@ public partial class Yard
         T("_MainTex","asphalt_04_d");T("_BumpMap","asphalt_04_n");T("_Mask","asphalt_04_m");T("_Rub","concrete_debris_d");T("_RubN","concrete_debris_n");
         mat.SetTexture("_Grime",site.noise);
         g.AddComponent<MeshRenderer>().sharedMaterial=mat;
+        g.GetComponent<MeshRenderer>().shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         var c=g.AddComponent<BoxCollider>();c.center=new Vector3(0,-.5f,0);c.size=new Vector3(2*S,1,2*S);
     }
     void Hall()
@@ -351,7 +354,7 @@ public partial class Yard
         {
             if((data.cleared&(1<<i))!=0)continue;
             var p=new GameObject("Salvage "+i).transform;
-            junk[i]=p;
+            junk[i]=p;shade.Still(p);
             p.position=new Vector3((i%6-2.5f)*10+Mathf.Sin(i*7)*1.7f,0,(i/6-2)*10+Mathf.Cos(i*4)*1.6f);
             if(i==27)p.position=new Vector3(12.4f,0,16.6f); // keep the ring's camera side clear
             p.localEulerAngles=new Vector3(0,i*47,0);

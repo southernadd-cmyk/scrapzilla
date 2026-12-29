@@ -4,7 +4,7 @@ Properties{_MainTex("",2D)="white"{}}
 CGINCLUDE
  #include "UnityCG.cginc"
  #pragma target 3.0
- sampler2D _MainTex,_AO,_Bloom,_Blur; float4 _MainTex_TexelSize; sampler2D_float _PlateDepth; float4 _PlateDepth_TexelSize;
+ sampler2D _MainTex,_AO,_Bloom,_Blur,_OnBlack,_OnWhite; float4 _MainTex_TexelSize; sampler2D_float _PlateDepth; float4 _PlateDepth_TexelSize;
  float4 _Ray; float4x4 _ToWorld; float3 _Sun; half4 _Cool,_Warm; float4 _Haze; float3 _Eye; float4 _Focus; float4 _Look; half4 _Flash; float _Seed;
  struct v2f{float4 pos:SV_POSITION;float2 uv:TEXCOORD0;};
  v2f vert(appdata_img v){v2f o;o.pos=UnityObjectToClipPos(v.vertex);o.uv=v.texcoord;return o;}
@@ -61,17 +61,19 @@ CGINCLUDE
   return half4(pow(saturate(g),2.2),1);
  }
  half Lu(half3 c){return sqrt(dot(c,half3(.3,.59,.11)));}
+ // The display was painted over black and over white; the difference is exactly what shows through it.
+ half4 Slip(half3 c,float2 uv){half3 b=tex2Dlod(_OnBlack,float4(uv,0,0)).rgb;return half4(c*saturate(tex2Dlod(_OnWhite,float4(uv,0,0)).rgb-b)+b,1);}
  half4 fAA(v2f i):SV_Target{
   float2 e=_MainTex_TexelSize.xy; half3 m=tex2Dlod(_MainTex,float4(i.uv,0,0)).rgb;
   half3 cn=tex2Dlod(_MainTex,float4(i.uv+float2(0,e.y),0,0)).rgb,cs=tex2Dlod(_MainTex,float4(i.uv-float2(0,e.y),0,0)).rgb,ce=tex2Dlod(_MainTex,float4(i.uv+float2(e.x,0),0,0)).rgb,cw=tex2Dlod(_MainTex,float4(i.uv-float2(e.x,0),0,0)).rgb;
   half M=Lu(m),N=Lu(cn),So=Lu(cs),E=Lu(ce),W=Lu(cw); half hi=max(M,max(max(N,So),max(E,W))),lo=min(M,min(min(N,So),min(E,W)));
-  half3 sharp=max(0,m*1.36-(cn+cs+ce+cw)*.09); if(hi-lo<max(.055,hi*.12))return half4(sharp,1);
+  half3 sharp=max(0,m*1.36-(cn+cs+ce+cw)*.09); if(hi-lo<max(.055,hi*.12))return Slip(sharp,i.uv);
   half NW=Lu(tex2Dlod(_MainTex,float4(i.uv+float2(-e.x,e.y),0,0)).rgb),NE=Lu(tex2Dlod(_MainTex,float4(i.uv+e,0,0)).rgb),SW=Lu(tex2Dlod(_MainTex,float4(i.uv-e,0,0)).rgb),SE=Lu(tex2Dlod(_MainTex,float4(i.uv+float2(e.x,-e.y),0,0)).rgb);
   float2 d=float2((NW+NE)-(SW+SE),(NW+SW)-(NE+SE));
   float k=1/(min(abs(d.x),abs(d.y))+max((NW+NE+SW+SE)*.03,.008)); d=clamp(d*k,-6,6)*e;
   half3 A=.5*(tex2Dlod(_MainTex,float4(i.uv-d/6,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv+d/6,0,0)).rgb);
   half3 B=A*.5+.25*(tex2Dlod(_MainTex,float4(i.uv-d*.5,0,0)).rgb+tex2Dlod(_MainTex,float4(i.uv+d*.5,0,0)).rgb); half bl=Lu(B);
-  return half4(bl<lo||bl>hi?A:B,1);
+  return Slip(bl<lo||bl>hi?A:B,i.uv);
  }
 ENDCG
 SubShader{ Cull Off ZWrite Off ZTest Always

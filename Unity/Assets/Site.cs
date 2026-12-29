@@ -277,7 +277,8 @@ public class Site
             mesh.RecalculateTangents();mesh.UploadMeshData(true);
             var g=new GameObject(pair.Key.Item1.name);g.transform.SetParent(root,false);
             g.AddComponent<MeshFilter>().sharedMesh=mesh;
-            g.AddComponent<MeshRenderer>().sharedMaterial=pair.Key.Item1;
+            var r=g.AddComponent<MeshRenderer>();r.sharedMaterial=pair.Key.Item1;
+            if(pair.Key.Item1.shader.name=="Scrap/Decal")r.shadowCastingMode=UnityEngine.Rendering.ShadowCastingMode.Off;
         }
         batches.Clear();
     }

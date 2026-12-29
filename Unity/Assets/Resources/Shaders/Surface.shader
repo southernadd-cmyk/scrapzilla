@@ -7,12 +7,14 @@ Properties {
 SubShader {
  Tags{"RenderType"="Opaque"}
  CGPROGRAM
- #pragma surface surf Standard noforwardadd nofog nolightmap nodynlightmap nometa
+ #pragma surface surf Yard noshadow noforwardadd exclude_path:deferred exclude_path:prepass nofog nolightmap nodynlightmap nometa
  #pragma target 3.0
  #include "Lamps.cginc"
+ #include "Sun.cginc"
  sampler2D _MainTex,_BumpMap,_Mask,_Grime; fixed4 _Color; half4 _Glow; half _Desat,_Bump,_Gloss,_Metal,_Dirt;
  struct Input{float2 uv_MainTex;float3 worldPos;float3 worldNormal;INTERNAL_DATA};
- void surf(Input IN,inout SurfaceOutputStandard o){
+ void surf(Input IN,inout SurfaceOutputYard o){
+  o.At=IN.worldPos;
   half3 a=tex2D(_MainTex,IN.uv_MainTex).rgb; half3 m=tex2D(_Mask,IN.uv_MainTex).rgb;
   half l=dot(a,half3(.3,.59,.11)); a=lerp(a,(l*2.4).xxx,_Desat)*_Color.rgb;
   half3 t=UnpackNormal(tex2D(_BumpMap,IN.uv_MainTex)); t.xy*=_Bump; o.Normal=normalize(t);

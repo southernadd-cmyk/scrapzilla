@@ -61,6 +61,7 @@ public partial class Yard
         var cam=eye.GetComponent<Camera>();
         if(cut){lookAt=aim;eye.position=pos;cam.fieldOfView=fov;steady=pos;}
         shot=want;
+        shade.focus=want==Shot.Ring||want==Shot.Clash?(hero.position+foe.position)/2:want==Shot.Rival?foe.position:hero.position;
         steady=Vector3.Lerp(steady,pos,k);lookAt=Vector3.Lerp(lookAt,aim,k);
         cam.fieldOfView=Mathf.Lerp(cam.fieldOfView,fov,k);
         trauma=Mathf.MoveTowards(trauma,0,Time.deltaTime*1.9f);
@@ -109,7 +110,7 @@ public partial class Yard
             var rb=p.gameObject.AddComponent<Rigidbody>();rb.mass=.4f;
             rb.linearVelocity=dir*Random.Range(1f,4f)+Random.insideUnitSphere*2.4f+Vector3.up*Random.Range(2f,4.6f);
             rb.angularVelocity=Random.insideUnitSphere*18;
-            bits.Add(p.gameObject);
+            bits.Add(p.gameObject);shade.Track(p);
         }
         yield return new WaitForSeconds(5);
         foreach(var b in bits)if(b)Destroy(b);
@@ -133,7 +134,7 @@ public partial class Yard
         if(toss)
         {
             drum=new GameObject("Thrown drum").transform;
-            site.Loose("drumA",drum,Vector3.down*.55f,Quaternion.identity,1.25f);
+            site.Loose("drumA",drum,Vector3.down*.55f,Quaternion.identity,1.25f);shade.Track(drum);
         }
         var hand=modules!=null&&(toss||move.gain<0)?hero.GetChild(3):hero.Find("Tool");
         var claw=foe.Find("Tool");
