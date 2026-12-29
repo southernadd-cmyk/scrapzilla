@@ -6,11 +6,11 @@ using System.Linq;
 public partial class Yard : MonoBehaviour
 {
     const string Key="scrapzilla.yard.2";
-    enum Stage { Wreck, Garage, Road, Lost, Champion, Drive, Fight }
+    enum Stage { Wreck, Garage, Road, Lost, Champion, Salvage, Drive, Fight }
     [System.Serializable] class Run
     {
-        public int stage,n=1,wins,losses;
-        public List<int> bag=new List<int>(),finds=new List<int>();
+        public int stage,n=1,wins,losses,mom,picks; public bool rescued;
+        public List<int> bag=new List<int>(),finds=new List<int>(),salvage=new List<int>();
         public int[] kit;
         public Brawl.Yard yard;
         public List<Brawl.Yard> roads=new List<Brawl.Yard>();
@@ -37,7 +37,13 @@ public partial class Yard : MonoBehaviour
         BuildLane();
         if(PlayerPrefs.HasKey(Key))run=JsonUtility.FromJson<Run>(PlayerPrefs.GetString(Key));
         if(run==null||run.kit==null||run.kit.Length!=3||run.yard==null||run.yard.kinds.Count==0)Fresh();
-        else{stage=(Stage)run.stage;note=stage==Stage.Garage?"Welcome back. Fit your gear for yard "+run.n+".":"Welcome back.";}
+        else
+        {
+            // Yards saved by an older version were never proved winnable.
+            if(run.yard.key.Count==0)run.yard=Brawl.Fair(run.n,run.yard.crew,run.bag,run.mom,Roll);
+            if(run.roads.Count>0&&run.roads[0].key.Count==0)Roads();
+            stage=(Stage)run.stage;note=stage==Stage.Garage?"Welcome back. Fit your gear for yard "+run.n+".":"Welcome back.";
+        }
         Refit();
         Follow();
         shade.Refresh();
@@ -52,7 +58,7 @@ public partial class Yard : MonoBehaviour
     static int Dice(int n)=>(int)(Roll()*n);
     void Fresh()
     {
-        run=new Run{bag=new List<int>(Brawl.Start),kit=Brawl.Start,yard=Brawl.Draw(1,Dice(4),Roll),wins=run?.wins??0,losses=run?.losses??0};
+        run=new Run{bag=new List<int>(Brawl.Start),kit=Brawl.Start,yard=Brawl.Fair(1,Dice(4),new List<int>(Brawl.Start),0,Roll),wins=run?.wins??0,losses=run?.losses??0};
         // One wreck of each kind, never something already fitted.
         for(int k=0;k<3;k++)
         {
@@ -80,10 +86,10 @@ public partial class Yard : MonoBehaviour
     void Rewind(){cursor=0;next=Time.time+Delay;spoken="";}
     bool Bay=>stage<Stage.Drive;
 
-    static readonly Dictionary<string,string> Acts=new Dictionary<string,string>{{"drive","Drive"},{"knock","Knock"},{"cut","Cut"},{"burn","Burn"},{"spin","Spin"},{"stun","Stun"},{"stab","Stab"},{"punch","Punch"},
+    static readonly Dictionary<string,string> Acts=new Dictionary<string,string>{{"drive","Drive"},{"over","Overdrive"},{"knock","Knock"},{"cut","Cut"},{"burn","Burn"},{"spin","Spin"},{"stun","Stun"},{"stab","Stab"},{"punch","Punch"},
         {"throw","Throw"},{"push","Push"},{"swap","Swap"},{"leap","Leap"},{"hook","Hook"},{"pull","Pull"},{"spear","Spear"},
         {"grille","Brace"},{"boiler","Blast"},{"cage","Brace"},{"washer","Spin both"},{"telly","Dazzle"},{"fridge","Freeze"},{"toaster","Repair"},{"battery","Charge"},{"vacuum","Suck in"}};
-    string Verb(Brawl.Option o)=>o.d!=0?Acts[o.act]:Resting?"Wait":Acts[Brawl.Parts[run.kit[1]].id];
+    string Verb(Brawl.Option o)=>o.d!=0||o.act=="over"?Acts[o.act]:Resting?"Brace":Acts[Brawl.Parts[run.kit[1]].id];
     bool Resting=>st.body>1&&(Brawl.Parts[run.kit[1]].id=="cage"||Brawl.Parts[run.kit[1]].id=="telly");
     string[] Choices()
     {
@@ -93,12 +99,19 @@ public partial class Yard : MonoBehaviour
             case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
             case Stage.Garage:return new[]{Slots[0],Slots[1],Slots[2],"Start yard","Controls"};
             case Stage.Road:return new[]{"Left road","Right road","Controls"};
-            case Stage.Lost:return new[]{"Try again","New run","Controls"};
+            case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Concat(run.salvage.Count<5?new[]{"Controls"}:new string[0]).ToArray();
+            case Stage.Lost:return new[]{"Try again","Other roads","New run","Controls"};
             case Stage.Champion:return new[]{"New run","Controls"};
             case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).ToArray();
         }
         return new[]{"Driving"};
     }
+    string Aim(Brawl.Yard y)=>y.goal=="hold"?"Hold the spot":y.goal=="heist"?"Grab 3 crates":y.goal=="boss"?"Wreck the boss":"Wreck them all";
+    // Everyone who will really turn up, and what the yard has lying about.
+    static IEnumerable<IGrouping<string,string>> Lineup(Brawl.Yard y)=>y.kinds.Concat(y.next).GroupBy(k=>k);
+    string Scout(Brawl.Yard y)=>Brawl.Goals[y.goal]+". Rivals: "+string.Join(", ",Lineup(y).Select(g=>(g.Count()>1?g.Count()+" ":"")+Name(g.Key)))+". "+string.Join(". ",y.hazards.Select(z=>Brawl.Hazards[z].Split(':')[0]));
+    string Hint()=>run.yard.key.Count<3?"Try different gear.":"It can be won with: "+string.Join(", ",run.yard.key.Select(p=>Brawl.Parts[p].name))+".";
+    string Worth(int part)=>run.bag.Count(p=>p==part)==0?"New":run.bag.Count(p=>p==part)==1?"Makes yours Mk 2: "+Brawl.Parts[part].two:"Spare";
     // What the highlighted choice means, in one or two short lines.
     string[] Detail(int n)
     {
@@ -109,9 +122,12 @@ public partial class Yard : MonoBehaviour
             int p=run.kit[n],spare=Owned(n).Length-1;
             return new[]{Title(p),spare>0?spare+(spare==1?" other to try":" others to try"):"No others yet"};
         }
-        if(stage==Stage.Garage&&n==3)return new[]{"Yard "+run.n+" of "+Brawl.Yards,Brawl.Crews[run.yard.crew].name};
-        if(stage==Stage.Road&&n<2)return new[]{Brawl.Crews[run.roads[n].crew].name};
-        if(stage==Stage.Fight)return new[]{Meaning(options[n]),Result(options[n])};
+        if(stage==Stage.Garage&&n==3)return new[]{"Yard "+run.n+" of "+Brawl.Yards,Scout(run.yard)};
+        if(stage==Stage.Road&&n<2)return new[]{Aim(run.roads[n]),Scout(run.roads[n])};
+        if(stage==Stage.Salvage&&n<run.salvage.Count){int p=run.salvage[n];return new[]{Worth(p)+". "+Brawl.Parts[p].does,"Fitted now: "+Title(run.kit[Brawl.Parts[p].slot])};}
+        if(stage==Stage.Lost&&n==0)return new[]{"Same yard. "+Hint()};
+        if(stage==Stage.Lost&&n==1)return new[]{"Pick from two new yards"};
+        if(stage==Stage.Fight)return new[]{Meaning(options[n])+Gain(options[n]),Result(options[n])};
         return new[]{""};
     }
     void Choose(int n)
@@ -150,13 +166,21 @@ public partial class Yard : MonoBehaviour
                 Refit();cursor=n;Save();
                 if(have.Length>1)StartCoroutine(Fit(n));
                 return;
+            case Stage.Salvage:
+                int got=run.salvage[n];run.bag.Add(got);run.salvage.RemoveAt(n);run.picks--;
+                note=Title(got)+" kept.";
+                if(run.picks<=0||run.salvage.Count==0){run.salvage.Clear();Roads();stage=Stage.Road;note+=" Choose a road.";}
+                else note+=" Choose one more.";
+                Rewind();Save();
+                return;
             case Stage.Road:
                 run.yard=run.roads[n];run.roads.Clear();stage=Stage.Garage;
                 note="Fit your gear for the "+Brawl.Crews[run.yard.crew].name+".";
                 Rewind();Save();
                 return;
             case Stage.Lost:
-                stage=Stage.Garage;note="Same yard, same rivals. Try different gear.";
+                if(n==1){Roads();stage=Stage.Road;note="Two new yards. Choose a road.";}
+                else{stage=Stage.Garage;note="Same yard. "+Hint();}
                 Rewind();Save();
                 return;
             case Stage.Fight:
@@ -183,20 +207,37 @@ public partial class Yard : MonoBehaviour
         {
             run.losses++;stage=Stage.Lost;
             note="Wrecked in yard "+run.n+". You keep your gear.";
+            // One emergency part a yard, something you don't have if there is one.
+            if(!run.rescued)
+            {
+                run.rescued=true;
+                var fresh=st.got.Where(p=>!run.bag.Contains(p)).ToArray();
+                if(fresh.Length==0)fresh=Enumerable.Range(0,Brawl.Parts.Length).Where(p=>!run.bag.Contains(p)).ToArray();
+                if(fresh.Length==0)fresh=Enumerable.Range(0,Brawl.Parts.Length).ToArray();
+                int part=fresh[Dice(fresh.Length)];run.bag.Add(part);
+                note="Wrecked in yard "+run.n+", but you dragged out a new part: "+Brawl.Parts[part].name+".";
+            }
             Refit();Save();return;
         }
-        run.wins++;run.bag.AddRange(st.got);
-        string gained=st.got.Count==0?"No parts won":"Won "+string.Join(", ",st.got.Select(p=>Brawl.Parts[p].name));
+        run.wins++;run.mom=st.mom;run.rescued=false;
+        var found=st.got.Distinct().Take(5).ToList();bool choose=found.Count>2&&run.n<Brawl.Yards;
+        string gained=found.Count==0?"No parts won":choose?"Keep 2 of these parts":"Won "+string.Join(", ",found.Select(p=>Brawl.Parts[p].name));
+        if(!choose)run.bag.AddRange(found);
         if(Brawl.Met(st,run.yard)){int extra=Dice(Brawl.Parts.Length);run.bag.Add(extra);gained+=". Contract bonus: "+Brawl.Parts[extra].name;}
         note=gained+".";
         if(run.n>=Brawl.Yards){stage=Stage.Champion;note="Five yards cleared. The breaker's yard is yours!";}
         else
         {
-            run.n++;stage=Stage.Road;run.roads.Clear();
-            int crews=run.n<3?4:Brawl.Crews.Length,a=Dice(crews),b=(a+1+Dice(crews-1))%crews;
-            run.roads.Add(Brawl.Draw(run.n,a,Roll));run.roads.Add(Brawl.Draw(run.n,b,Roll));
+            run.n++;
+            if(choose){run.salvage=found;run.picks=2;stage=Stage.Salvage;}else{Roads();stage=Stage.Road;}
         }
         Refit();Save();
+    }
+    void Roads()
+    {
+        run.roads.Clear();
+        int crews=run.n<3?4:Brawl.Crews.Length,a=Dice(crews),b=(a+1+Dice(crews-1))%crews;
+        run.roads.Add(Brawl.Fair(run.n,a,run.bag,run.mom,Roll));run.roads.Add(Brawl.Fair(run.n,b,run.bag,run.mom,Roll));
     }
     void Approach()
     {

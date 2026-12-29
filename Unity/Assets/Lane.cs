@@ -15,7 +15,7 @@ public partial class Yard
     // A robot on the lane. Moves only change these numbers; Idle turns them into a pose every frame.
     class Actor
     {
-        public Transform t,tool; public string k; public int part=-1,hp,dir=1,wait,moveId,swingId; public bool aim;
+        public Transform t,tool; public string k; public int part=-1,hp,dir=1,wait,moveId,swingId; public bool aim,bare;
         public float x,lunge,lift,pitch,roll,arm,jolt,kick,face=108;
     }
     readonly Dictionary<int,Actor> cast=new Dictionary<int,Actor>();
@@ -73,7 +73,7 @@ public partial class Yard
                 foreach(int y in Brawl.Cells(then,f))
                 {
                     if(y>=0&&y<Brawl.N)danger[y]+=Brawl.Kinds[f.k].bite;
-                    if("RTPH".Contains(f.k))for(int i=f.x+f.dir;i!=y&&i>=0&&i<Brawl.N;i+=f.dir)path[i]=true;
+                    if("RTPH".Contains(f.k)||Brawl.Angry(f))for(int i=f.x+f.dir;i!=y&&i>=0&&i<Brawl.N;i+=f.dir)path[i]=true;
                 }
             }
             if(then.press>=0&&then.slam<=1)danger[then.press]+=Brawl.Crush;
@@ -81,8 +81,9 @@ public partial class Yard
         for(int i=0;i<Brawl.N;i++)
         {
             bool open=!resolving&&options.Any(o=>o.x==i),hot=!resolving&&options[Mathf.Min(cursor,options.Count-1)].x==i;
-            Tone(rim[i],hot?new Color(1,.62f,.12f,1):open?new Color(.36f,1,.72f,.65f):new Color(.7f,.8f,.8f,.13f));
-            Tone(fill[i],danger[i]>0?new Color(1,.10f,.04f,.95f):path[i]?new Color(1,.12f,.04f,.34f):hot?new Color(1,.58f,.12f,.5f):Color.clear);
+            bool hold=st.goal=="hold"&&st.spot==i;
+            Tone(rim[i],hot?new Color(1,.62f,.12f,1):open?new Color(.36f,1,.72f,.65f):hold?new Color(1,.8f,.25f,.9f):new Color(.7f,.8f,.8f,.13f));
+            Tone(fill[i],danger[i]>0?new Color(1,.10f,.04f,.95f):path[i]?new Color(1,.12f,.04f,.34f):hot?new Color(1,.58f,.12f,.5f):hold?new Color(1,.8f,.25f,.34f):Color.clear);
         }
     }
     void BuildProps(Brawl.Yard y)
@@ -111,6 +112,14 @@ public partial class Yard
             arrows=new GameObject("Belt").transform;arrows.SetParent(props,false);
             for(int i=0;i<9;i++)Flat(arrows,site.Mark("hud_arrow",new Color(1,.72f,.10f,1)),Spot(i)+Vector3.up*.013f,1.25f,1.25f,y.belt>0?-90:90);
         }
+        boxes.Clear();
+        foreach(int i in y.crates)
+        {
+            var box=boxes[i]=new GameObject("Crate").transform;box.SetParent(props,false);box.position=Spot(i)+Vector3.forward*1.35f;
+            Piece(box,Brass,0,.42f,0,.95f,.8f,.8f);
+            foreach(int s in new[]{-1,1}){Piece(box,Yellow,s*.4f,.42f,0,.12f,.86f,.86f);Piece(box,Yellow,0,.42f+s*.36f,0,1,.1f,.86f);}
+            box.rotation=Quaternion.Euler(0,i*9-30,0);
+        }
         if(y.press>=0)
         {
             var at=Spot(y.press);
@@ -134,20 +143,21 @@ public partial class Yard
         shade.Track(a.t);
         return cast[id]=a;
     }
+    readonly Dictionary<int,Transform> boxes=new Dictionary<int,Transform>();
     Material barrel;
     Material Barrel=>barrel?barrel:barrel=site.Scan("fuel drum","rusty_painted_metal",new Color(1.25f,.24f,.12f),.1f,.6f,1,.2f);
     void Enter()
     {
-        st=Brawl.Begin(run.yard,run.kit,Marks);
+        st=Brawl.Begin(run.yard,run.kit,Marks,run.mom);
         stage=Stage.Fight;last=null;
         BuildProps(run.yard);
         cast.Clear();
         cast[Brawl.Me]=new Actor{t=hero,tool=hero.Find("Tool"),k="",x=st.x,hp=st.hp};
         foreach(var f in st.foes)Join(f.id,f.k,f.part,f.x,f.hp,f.dir);
         // Unpack everyone still to come now, while the view is dark.
-        if(modules!=null)for(int i=0;i<run.yard.next.Count;i++)Destroy(Rival(run.yard.next[i],run.yard.loot[i+2]).gameObject);
+        if(modules!=null)for(int i=0;i<run.yard.next.Count;i++)Destroy(Rival(run.yard.next[i],run.yard.loot[i+run.yard.kinds.Count]).gameObject);
         lane.gameObject.SetActive(true);
-        note="Yard "+run.n+". "+Brawl.Crews[run.yard.crew].name+".";
+        note="Yard "+run.n+". "+Brawl.Goals[run.yard.goal]+".";
         Ready();Idle();shade.Refresh();
     }
     void ClearLane()
@@ -160,7 +170,7 @@ public partial class Yard
     void Ready()
     {
         options=Brawl.Options(st,run.kit,Marks);
-        foreach(var f in st.foes)if(cast.TryGetValue(f.id,out var a)){a.x=f.x;a.hp=f.hp;a.dir=f.dir;a.aim=f.aim>=0;a.wait=f.wait;}
+        foreach(var f in st.foes)if(cast.TryGetValue(f.id,out var a)){a.x=f.x;a.hp=f.hp;a.dir=f.dir;a.aim=f.aim>=0;a.wait=f.wait;a.bare=f.bare>0;}
         Self.x=st.x;Self.hp=st.hp;
         Rewind();
     }
@@ -274,12 +284,15 @@ public partial class Yard
         var n=Brawl.Act(st,o,run.kit,Marks);
         if(o.d!=0)Self.dir=o.d;
         action=Self.x;Light();
-        string before="";
+        string before="";int chain=0;
         foreach(var b in n.log)
         {
             // everyone rides the belt together
             if(before=="ride"&&b.t!="ride")yield return Beat(.42f);
             before=b.t;
+            // Count what the yard, the rivals and Overdrive did to them, rather than your own direct hits.
+            if(b.t=="hurt"&&b.who!=Brawl.Me&&b.who<90&&"bump crush foe boom wire over".Contains(b.why)&&++chain>1)
+                Say(Spot(Mathf.Clamp(b.x,1,7))+Vector3.up*3.5f,"CHAIN x"+chain,Amber,30+6*Mathf.Min(chain,5));
             yield return StartCoroutine(Show(b,n));
         }
         if(before=="ride")yield return Beat(.42f);
@@ -309,6 +322,14 @@ public partial class Yard
         int way=b.x>=a?.x?1:-1;
         switch(b.t)
         {
+            case "over":yield return StartCoroutine(Overdrive(a));break;
+            case "surge":Say(Head(a)+Vector3.up*.35f,b.n>=Brawl.Full?"OVERDRIVE READY":"MOMENTUM "+b.n+" OF "+Brawl.Full,Phosphor,b.n>=Brawl.Full?34:22);yield return Beat(.1f);break;
+            case "crack":a.bare=true;a.jolt=1;Burst(Spot(a.x)+Vector3.up*1.2f,Vector3.up,90,1.1f);StartCoroutine(Shed(Spot(a.x)+Vector3.up*1.2f,Vector3.up,6));Say(Head(a),"SHIELD BROKEN",Amber);yield return Beat(.35f);break;
+            case "miss":Say(Head(a),"MISSED",Ice);yield return Beat(.16f);break;
+            case "hold":Say(Head(a)+Vector3.up*.35f,"HELD "+b.n+" OF "+Brawl.Hold,Amber,28);yield return Beat(.25f);break;
+            case "crate":
+                if(boxes.TryGetValue(Mathf.RoundToInt(b.x),out var box)&&box){Burst(box.position+Vector3.up*.6f,Vector3.up,50,.8f);Destroy(box.gameObject);}
+                Say(Head(a)+Vector3.up*.35f,b.n==0?"LAST CRATE":b.n+(b.n==1?" CRATE LEFT":" CRATES LEFT"),Amber,28);yield return Beat(.3f);break;
             case "move":yield return StartCoroutine(Slide(a,b.x,.15f+.10f*Mathf.Abs(b.x-a.x),0,3));break;
             case "slip":Say(Head(a),"SLIPS",Ice);yield return StartCoroutine(Slide(a,b.x,.24f,0,12));break;
             case "ride":StartCoroutine(Slide(a,b.x,.4f));break;
@@ -338,7 +359,7 @@ public partial class Yard
             case "leap":yield return StartCoroutine(Slide(a,b.x,.5f,2f));Kickup(Spot(b.x),8,1.3f);break;
             case "brace":
                 for(int i=0;i<8;i++)Puff(b.why=="fridge"||b.why=="boiler"||b.why=="cage"?smoke:dust,Spot(a.x)+Vector3.up*Random.Range(.5f,1.8f),(b.why=="vacuum"?-1:1)*Random.insideUnitSphere*2.2f,1.1f,1f,b.why=="fridge"?new Color(.6f,.75f,.85f):SteamTone,.4f);
-                Say(Head(a),b.n==0?"RESTING":note.ToUpper(),b.n==0?Alarm:Ice);
+                Say(Head(a),note.ToUpper(),Ice);
                 for(float t=0;t<1;t+=Time.deltaTime/.32f){a.pitch=9*Mathf.Sin(t*Mathf.PI);yield return null;}
                 a.pitch=0;
                 break;
@@ -400,6 +421,33 @@ public partial class Yard
                 break;
             }
         }
+    }
+    // Crouch and glow, then everything stored goes out along the ground both ways. One soft flash, never a strobe.
+    IEnumerator Overdrive(Actor a)
+    {
+        var at=Spot(a.x);
+        for(float t=0;t<1;t+=Time.deltaTime/.7f)
+        {
+            a.pitch=-10*Ease(t);a.lift=-.1f*Ease(t);a.jolt=.5f*t;
+            for(int i=0;i<3;i++){var off=Random.onUnitSphere*2.4f;off.y=Mathf.Abs(off.y);Puff(embers,at+Vector3.up*.8f+off,-off*2.2f,.10f,.42f,new Color(.35f,1,.7f),1);}
+            Lamp(4,at+Vector3.up*1.2f,8,new Color(.3f,1,.65f)*5*t);
+            yield return null;
+        }
+        Say(Head(a)+Vector3.up*.3f,"OVERDRIVE",Phosphor,58);
+        trauma=1;a.pitch=12;a.lift=0;lens.flash=new Color(.45f,1,.7f)*.08f;Kickup(at,22,2.6f);Burst(at+Vector3.up*.6f,Vector3.up,170,1.5f);
+        for(float t=0;t<1;t+=Time.deltaTime/.42f)
+        {
+            a.pitch=12*(1-t);
+            foreach(int s in new[]{-1,1})
+            {
+                var front=at+Vector3.right*s*9*Ease(t);
+                for(int i=0;i<3;i++)Puff(dust,front+new Vector3(0,.3f,Random.Range(-1.3f,1.3f)),new Vector3(s*5,Random.Range(1f,3f),0),1.3f,1.1f,DustTone,.55f);
+                Burst(front+Vector3.up*.2f,Vector3.up,6,.8f);
+            }
+            Lamp(4,at+Vector3.up,10,new Color(.3f,1,.65f)*7*(1-t));
+            yield return null;
+        }
+        a.pitch=0;Lamp(4,Lane,1,Color.clear);
     }
     // A new part drops onto the robot in a shower of sparks.
     int fitting=-1;
