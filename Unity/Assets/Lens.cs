@@ -8,13 +8,16 @@ public class Lens : MonoBehaviour
     public Vector3 sun=Vector3.up;
     public int tier=2;
     public float fps;
-    public Light key;
+    public Shade shade;
+    public Texture onBlack, onWhite;
     int ceiling=3, frames, calm, slow;
     float clock=-3;
     bool pinned;
     Material film;
     Camera cam;
     RenderTexture plate, depth;
+    // half the memory traffic of a full float picture; grain hides the coarser steps
+    static RenderTextureFormat Light=>SystemInfo.SupportsRenderTextureFormat(RenderTextureFormat.RGB111110Float)?RenderTextureFormat.RGB111110Float:RenderTextureFormat.DefaultHDR;
     static readonly float[] Scale={.66f,.74f,.86f,1};
     class Screening : MonoBehaviour
     {
@@ -41,14 +44,10 @@ public class Lens : MonoBehaviour
     void Apply()
     {
         QualitySettings.vSyncCount=1;
-        QualitySettings.shadows=ShadowQuality.All;
-        QualitySettings.shadowCascades=1;
-        QualitySettings.shadowDistance=tier>1?46:tier>0?38:30;
-        QualitySettings.shadowResolution=tier>2?ShadowResolution.VeryHigh:tier>0?ShadowResolution.High:ShadowResolution.Medium;
-        QualitySettings.shadowProjection=ShadowProjection.StableFit;
+        QualitySettings.shadows=ShadowQuality.Disable;
+        if(shade)shade.tier=tier;
         QualitySettings.anisotropicFiltering=tier>0?AnisotropicFiltering.ForceEnable:AnisotropicFiltering.Disable;
         QualitySettings.pixelLightCount=1;
-        if(key)key.shadows=tier>0?LightShadows.Soft:LightShadows.Hard;
         Fit();
     }
     void Fit()
@@ -56,7 +55,7 @@ public class Lens : MonoBehaviour
         int w=Mathf.Max(64,Mathf.RoundToInt(Screen.width*Scale[tier])),h=Mathf.Max(64,Mathf.RoundToInt(Screen.height*Scale[tier]));
         if(plate&&plate.width==w&&plate.height==h)return;
         if(plate){plate.Release();Destroy(plate);depth.Release();Destroy(depth);}
-        plate=new RenderTexture(w,h,0,RenderTextureFormat.DefaultHDR){filterMode=FilterMode.Bilinear,name="Plate"};
+        plate=new RenderTexture(w,h,0,Light){filterMode=FilterMode.Bilinear,name="Plate"};
         depth=new RenderTexture(w,h,24,RenderTextureFormat.Depth){filterMode=FilterMode.Point,name="Plate depth"};
         plate.Create();depth.Create();
         // Keeping the scene's own depth saves drawing everything a second time.
@@ -76,13 +75,13 @@ public class Lens : MonoBehaviour
         if(clock<2)return;
         fps=frames/clock;clock=0;frames=0;
         if(pinned)return;
-        slow=fps<25?slow+1:0;
+        slow=fps<38?slow+1:0;
         if(slow>1&&tier>0){tier--;ceiling=tier;calm=slow=0;Apply();clock=-1;}
         else if(fps>54&&tier<ceiling&&++calm>2){tier++;calm=0;Apply();clock=-1;}
     }
-    RenderTexture Take(int w,int h)
+    RenderTexture Take(int w,int h,bool alpha=false)
     {
-        var t=RenderTexture.GetTemporary(Mathf.Max(2,w),Mathf.Max(2,h),0,RenderTextureFormat.DefaultHDR);
+        var t=RenderTexture.GetTemporary(Mathf.Max(2,w),Mathf.Max(2,h),0,alpha?RenderTextureFormat.DefaultHDR:Light);
         t.filterMode=FilterMode.Bilinear;t.wrapMode=TextureWrapMode.Clamp;return t;
     }
     void Develop(RenderTexture dst)
@@ -133,11 +132,12 @@ public class Lens : MonoBehaviour
         }
         film.SetTexture("_Bloom",glow);
         RenderTexture soft=null;
-        if(dof){soft=Take(w/2,h/2);Graphics.Blit(air,soft,film,6);film.SetTexture("_Blur",soft);}
+        if(dof){soft=Take(w/2,h/2,true);Graphics.Blit(air,soft,film,6);film.SetTexture("_Blur",soft);}
         else film.SetTexture("_Blur",Texture2D.blackTexture);
         var print=RenderTexture.GetTemporary(w,h,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB);
         print.filterMode=FilterMode.Bilinear;print.wrapMode=TextureWrapMode.Clamp;
         Graphics.Blit(air,print,film,7);
+        film.SetTexture("_OnBlack",onBlack?onBlack:Texture2D.blackTexture);film.SetTexture("_OnWhite",onWhite?onWhite:Texture2D.whiteTexture);
         Graphics.Blit(print,dst,film,8);
         RenderTexture.ReleaseTemporary(print);RenderTexture.ReleaseTemporary(glow);RenderTexture.ReleaseTemporary(air);
         if(soft)RenderTexture.ReleaseTemporary(soft);

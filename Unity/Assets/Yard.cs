@@ -37,6 +37,7 @@ public partial class Yard : MonoBehaviour
         }
         ResetBots();
         Follow();
+        shade.Refresh();
     }
     void Save()
     {
@@ -51,6 +52,7 @@ public partial class Yard : MonoBehaviour
         theirs=Roster.Fit(data.rival);
         hero=Assemble(ours,false);
         foe=Assemble(theirs,true);
+        shade.Track(hero);shade.Track(foe);
         hero.position=home;
         next=Time.time+Delay;
         foe.position=FoeMark;hero.rotation=Quaternion.identity;
@@ -169,7 +171,7 @@ public partial class Yard : MonoBehaviour
     {
         var p=junk[target];
                     Destroy(p.gameObject);
-                    junk[target]=null;
+                    junk[target]=null;shade.Refresh();
                     home=new Vector3(0,0,-24);
                     int item=data.Smash(target);
                     int gain=Roster.Power(item)-Roster.Power(ours[Roster.Slot(item)]);

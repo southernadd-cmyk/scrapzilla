@@ -85,7 +85,6 @@ public partial class Yard
     void Fighter(bool left,float w,string name,int value,int most,float bar,Color c)
     {
         float x=left?26:w-26-336;
-        Sprite("hud_target",left?x:x+276,16,60,60,c,Time.time*(left?14:-14));
         float tx=left?x+68:x;
         Line(tx,8,268,name,20,c,left?-1:1,false);
         Line(tx,24,268,value.ToString(),42,Color.white,left?-1:1);
@@ -127,10 +126,62 @@ public partial class Yard
     void OnGUI()
     {
         if(ours==null||!eye)return;
-        if(Event.current.type==EventType.Repaint)Update2D();
+        bool paint=Event.current.type==EventType.Repaint;
+        if(paint)Update2D();
         float scale=Mathf.Min(Screen.width/1080f,Screen.height/630f);
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         float w=Screen.width/scale,h=Screen.height/scale;
+        if(paint)
+        {
+            Panels(w,h);
+            if(fight)
+            {
+                if(!resolving)Reticle(w,h);
+                Sprite("hud_target",26,16,60,60,Phosphor,Time.time*14);Sprite("hud_target",w-86,16,60,60,Amber,Time.time*-14);
+            }
+            if(!bay&&!fight&&!choosing&&!smashing&&!ready)Tags(w,h);
+            Popups(w,h);
+        }
+        int count=Choices().Length;
+        for(int i=0;i<count;i++)if(GUI.Button(Slot(i,count,w,h),"",GUIStyle.none)){Choose(i);break;}
+    }
+    static Rect Slot(int i,int count,float w,float h){float step=(w-32)/count;return new Rect(20+i*step,h-113,step-8,74);}
+    RenderTexture onBlack, onWhite;
+    int painted, settle;
+    bool fontMoved, listening;
+    // The panels are painted twice, on black and on white, only when they change. The lens lays them over the view.
+    void Panels(float w,float h)
+    {
+        if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
+        var k=new System.HashCode();
+        k.Add(fight);k.Add(resolving);k.Add(bay);k.Add(routes);k.Add(briefing);k.Add(settings);k.Add(smashing);k.Add(scan);
+        k.Add(cursor);k.Add(lit);k.Add(note);k.Add(shownHero);k.Add(shownRival);k.Add(barHero);k.Add(barRival);k.Add(charge);k.Add(round);
+        k.Add(data.player.Count);k.Add(data.wins);k.Add(data.losses);k.Add(ours);k.Add(theirs);
+        foreach(var c in Choices())k.Add(c);
+        int now=k.ToHashCode();
+        if(!onBlack||onBlack.width!=Screen.width||onBlack.height!=Screen.height||!onBlack.IsCreated())
+        {
+            if(onBlack){onBlack.Release();Destroy(onBlack);onWhite.Release();Destroy(onWhite);}
+            onBlack=new RenderTexture(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){filterMode=FilterMode.Bilinear};
+            onWhite=new RenderTexture(Screen.width,Screen.height,0,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB){filterMode=FilterMode.Bilinear};
+            onBlack.Create();onWhite.Create();settle=2;
+        }
+        // A second pass a frame later catches letters that were still being added to the font.
+        if(now!=painted||fontMoved){painted=now;settle=2;fontMoved=false;}
+        if(settle==0)return;
+        settle--;
+        var screen=RenderTexture.active;
+        foreach(var sheet in new[]{onBlack,onWhite})
+        {
+            RenderTexture.active=sheet;
+            GL.Clear(false,true,sheet==onBlack?Color.black:Color.white);
+            PaintPanels(w,h);
+        }
+        RenderTexture.active=screen;
+        lens.onBlack=onBlack;lens.onWhite=onWhite;
+    }
+    void PaintPanels(float w,float h)
+    {
         // soft falloff behind text instead of solid bars, so the yard fills the screen
         Sprite("hud_shade",0,h-232,w,232,Fade(Ink,.93f));
         var keep=GUI.matrix;
@@ -138,7 +189,6 @@ public partial class Yard
         Sprite("hud_shade",0,0,w,128,Fade(Ink,.78f));GUI.matrix=keep;
         if(fight)
         {
-            if(!resolving)Reticle(w,h);
             Fighter(true,w,"CRUSHER",Mathf.RoundToInt(shownHero),Roster.Hull(ours),barHero,Phosphor);
             Fighter(false,w,"COMPACTOR",Mathf.RoundToInt(shownRival),Roster.Hull(theirs),barRival,Amber);
             float pw=300;
@@ -155,8 +205,6 @@ public partial class Yard
             Line(w-440,14,412,data.player.Count+" PARTS     "+data.wins+" WON     "+data.losses+" LOST",20,Ice,1,false);
         }
         if(bay)Readout(w,h);
-        if(!bay&&!fight&&!choosing&&!smashing&&!ready)Tags(w,h);
-        Popups(w,h);
         Commands(w,h);
     }
     // Nearest three wrecks only, and never two labels on top of each other.
@@ -215,11 +263,10 @@ public partial class Yard
         string say=fight&&resolving?"":settings?"Choose a switch mode, scan interval or speech setting.":briefing?"Winner takes one part. Compactor waits for your choice.":routes?"Drive to a wreck, then smash it to salvage the part.":note;
         Line(26,h-154,w-52,say,23,Color.white,0,false);
         var list=Choices();
-        float step=(w-32)/list.Length;
         bool idle=smashing||resolving;
         for(int i=0;i<list.Length;i++)
         {
-            var r=new Rect(20+i*step,h-113,step-8,74);
+            var r=Slot(i,list.Length,w,h);
             bool hot=i==cursor&&!idle;
             float a=idle?.35f:1;
             if(hot)
@@ -237,7 +284,6 @@ public partial class Yard
             }
             else Line(r.x+12,r.y+18,r.width-24,title.ToUpper(),28,hot?Ink:Fade(Color.white,a),0,true,!hot);
             if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Amber);
-            if(GUI.Button(r,"",GUIStyle.none)){Choose(i);break;}
         }
         Line(20,h-32,w-40,scan?"ONE SWITCH   /   ENTER selects":"TWO SWITCHES   /   SPACE moves   /   ENTER selects",16,Fade(Ice,.85f),0,false);
     }
