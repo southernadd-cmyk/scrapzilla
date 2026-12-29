@@ -163,6 +163,14 @@ public partial class Yard
             Line(top.x-90,top.y-24,180,resolving?"CRUSHER":now?"CRUSHER: NOW":"CRUSHER IN "+st.slam,18,now?Alarm:Amber,0);
         }
         if(resolving)return;
+        void Sign(float x,string word)
+        {
+            if(Project(Spot(x)+new Vector3(0,.05f,1.75f),w,h,out var p))Line(p.x-60,p.y-24,120,word,15,Amber,0,false);
+        }
+        if(st.oil>=0)Sign(st.oil,"OIL");
+        if(st.wire>=0)Sign(st.wire,"LIVE WIRE");
+        if(st.belt!=0)Sign(st.belt>0?7.2f:.8f,st.belt>0?"BELT MOVES RIGHT":"BELT MOVES LEFT");
+        if(st.pit){Sign(-.75f,"DROP");Sign(8.75f,"DROP");}
         for(int i=0;i<Brawl.N;i++)
         {
             if(danger[i]==0)continue;

@@ -50,7 +50,7 @@ public partial class Yard
     void BuildLane()
     {
         lane=new GameObject("Lane").transform;
-        var edge=Beam("hud_edge",1.7f);var glow=Beam("hud_fill",.8f);
+        var edge=Beam("hud_edge",1.7f);var glow=Beam("hud_fill",.9f);glow.SetFloat("_Add",.35f);
         for(int i=0;i<Brawl.N;i++)
         {
             rim[i]=Flat(lane,edge,Spot(i)+Vector3.up*.03f,Step*1.0f,2.5f,0);
@@ -88,10 +88,10 @@ public partial class Yard
     void BuildProps(Brawl.Yard y)
     {
         props=new GameObject("Yard pieces").transform;ram=arrows=null;
-        if(y.oil>=0)Flat(props,site.Mark("oil",Color.white,.88f),Spot(y.oil)+Vector3.up*.010f,2.1f,2.5f,15);
+        if(y.oil>=0)Flat(props,site.Mark("oil",new Color(.35f,.35f,.42f,1),.95f),Spot(y.oil)+Vector3.up*.010f,2.7f,3.3f,15);
         if(y.pit)foreach(int i in new[]{-1,Brawl.N})
         {
-            Flat(props,site.Mark("hud_fill",new Color(.004f,.004f,.005f,1),0),Spot(i)+Vector3.up*.012f,1.8f,3f,0);
+            Flat(props,site.Mark("hud_fill",new Color(.004f,.004f,.005f,1),0),Spot(i)+Vector3.up*.012f,2.1f,3.4f,0);
             Flat(props,site.Mark("hazard",new Color(1,.95f,.9f,.95f)),Spot(i+(i<0?.46f:-.46f))+Vector3.up*.015f,2.9f,.22f,90);
         }
         if(y.wire>=0)
@@ -107,9 +107,9 @@ public partial class Yard
         }
         if(y.belt!=0)
         {
-            Flat(props,site.Mark("hud_fill",new Color(.05f,.05f,.055f,.8f)),Lane+Vector3.up*.009f,Step*9.1f,1.9f,0);
+            Flat(props,site.Mark("hud_fill",new Color(.035f,.035f,.04f,.96f)),Lane+Vector3.up*.009f,Step*9.1f,1.9f,0);
             arrows=new GameObject("Belt").transform;arrows.SetParent(props,false);
-            for(int i=0;i<9;i++)Flat(arrows,site.Mark("hud_arrow",new Color(.95f,.62f,.12f,.8f)),Spot(i)+Vector3.up*.013f,.75f,.75f,y.belt>0?-90:90);
+            for(int i=0;i<9;i++)Flat(arrows,site.Mark("hud_arrow",new Color(1,.72f,.10f,1)),Spot(i)+Vector3.up*.013f,1.25f,1.25f,y.belt>0?-90:90);
         }
         if(y.press>=0)
         {
