@@ -8,7 +8,7 @@ public partial class Yard : MonoBehaviour
     Transform eye, hero, foe;
     Transform[] junk=new Transform[30];
     int[] ours, theirs;
-    int hp, enemyHp, cursor, page, target=-1;
+    int cursor, page, target=-1;
     bool fight, choosing, scan=true;
     float next, hit, swing;
     float shownHero, shownRival, barHero, barRival;
@@ -57,16 +57,14 @@ public partial class Yard : MonoBehaviour
         next=Time.time+Delay;
         foe.position=FoeMark;hero.rotation=Quaternion.identity;
         foe.rotation=Quaternion.Euler(0,180,0);
-        hp=Roster.Hull(ours);
-        enemyHp=Roster.Hull(theirs);
-        shownHero=barHero=hp;shownRival=barRival=enemyHp;
+        rules=Bout.For(ours,theirs,data.wins);mood=Bout.MoodOf(data.wins+data.losses);st=rules.Fresh();
+        shownHero=barHero=st.h;shownRival=barRival=st.e;
         fight=choosing=false;
         target=-1;
         cursor=page=0;
         Save();
     }
     bool bay=true, routes, ready, briefing;
-    int charge;
     float turn;
     string[] lanes={"Tool shed","Body shop","Tyre dump"};
     int Nearest(int slot)=>Enumerable.Range(0,30).Where(i=>junk[i]!=null && i%3==slot)
@@ -84,9 +82,9 @@ public partial class Yard : MonoBehaviour
         if(routes)return new[]{lanes[0],lanes[1],lanes[2],"Back"};
         if(bay)return new[]{"Salvage run","Enter cup","Rotate 45°","Controls"};
         if(ready)return new[]{"Smash wreck","Leave"};
-        if(choosing)return data.rival.Skip(page*3).Take(3).Select(Label)
-            .Concat(data.rival.Count>3?new[]{"More"}:new string[0]).ToArray();
-        if(fight)return Moves().Select(m=>m.name).ToArray();
+        if(choosing)return Prizes().Skip(page*3).Take(3).Select(Label)
+            .Concat(Prizes().Count>3?new[]{"More"}:new string[0]).ToArray();
+        if(fight)return Bout.Moves;
         return new[]{"Routes","Garage","Controls"};
     }
     void Choose(int n)
@@ -119,9 +117,9 @@ public partial class Yard : MonoBehaviour
                 hero.position=HeroMark;foe.position=FoeMark;
                 hero.rotation=Quaternion.LookRotation(FoeMark-HeroMark);
                 foe.rotation=Quaternion.LookRotation(HeroMark-FoeMark);
-                bay=false;target=-1;fight=true;charge=1;
-                round=0;spent=recovering=false;
-                note="Choose when ready. Safe moves prevent damage.";
+                bay=false;target=-1;fight=true;
+                st=rules.Fresh();round=0;act=-1;Read();
+                note="Slip beats smash. Brace beats rush. Strike beats wind up.";
             } 
             return;
         }
@@ -152,8 +150,9 @@ public partial class Yard : MonoBehaviour
         if(choosing)
         {
             int index=page*3+n;
-            if(index>=data.rival.Count){page=(page+1)%((data.rival.Count+2)/3);cursor=0;return;}
-            int part=data.rival[index];
+            var prizes=Prizes();
+            if(index>=prizes.Count){page=(page+1)%((prizes.Count+2)/3);cursor=0;return;}
+            int part=prizes[index];
             data.Claim(true,part);
             note="Cup won! Claimed "+Label(part);bay=true;
             ResetBots();
@@ -165,7 +164,7 @@ public partial class Yard : MonoBehaviour
             target=-1;bay=true;routes=n==0;
             return;
         }
-        StartCoroutine(Exchange(Moves()[n]));
+        StartCoroutine(Exchange(n));
     }
     void BreakWreck()
     {
@@ -229,6 +228,7 @@ public partial class Yard : MonoBehaviour
         hero.Find("Tool").localRotation=Quaternion.Euler(-Mathf.Sin(Mathf.Clamp01((hit-Time.time)*2)*Mathf.PI)*78,0,0);
         foe.Find("Tool").localRotation=Quaternion.Euler(0,0,Mathf.Clamp01((swing-Time.time)*3)*130);
         Motion();
+        if(fight){Pose();Strain();}
         Breathe();
         Follow();
     }

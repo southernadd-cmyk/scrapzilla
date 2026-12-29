@@ -4,3 +4,5 @@ Unity/Assets/Resources/Salvage.bytes
 Unity/Assets/Yard.unity
 Unity/Assets/Steel.mat
 *.png.tmp
+Tests/bin/
+Tests/obj/

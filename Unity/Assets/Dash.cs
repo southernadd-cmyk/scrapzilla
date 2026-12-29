@@ -88,8 +88,15 @@ public partial class Yard
         float tx=left?x+68:x;
         Line(tx,8,268,name,20,c,left?-1:1,false);
         Line(tx,24,268,value.ToString(),42,Color.white,left?-1:1);
-        Line(tx+(left?74:0),36,268-74,"/ "+most+" HULL",15,Fade(c,.85f),left?-1:1,false);
-        Cells(tx,72,268,(float)value/most,bar/most,24,value*3<most?Alarm:c,!left);
+        Line(tx+(left?74:0),36,268-74,"/ "+most+" HEALTH",15,Fade(c,.85f),left?-1:1,false);
+        Cells(tx,72,268,(float)value/most,bar/most,most,value*3<most?Alarm:c,!left);
+    }
+    static readonly Color[] ActTone={new Color(1,.50f,.38f,1),new Color(1,.80f,.35f,1),new Color(.52f,.80f,1,1)};
+    void Joint(float x,string name,int left)
+    {
+        if(left==0){Line(x,91,136,name+" BROKEN",15,Alarm,-1,false);return;}
+        Line(x,91,62,name,15,Amber,-1,false);
+        for(int i=0;i<3;i++)Sprite("hud_cell",x+60+i*18,95,22,13,left>i?Amber:new Color(1,1,1,.16f));
     }
     void Reticle(float w,float h)
     {
@@ -113,14 +120,14 @@ public partial class Yard
             if(t>1.5f){popups.RemoveAt(i);continue;}
             if(!Project(p.at,w,h,out var at))continue;
             float grow=t<.12f?1.7f-5.8f*t:1,a=Mathf.Clamp01((1.5f-t)*2.6f);
-            Line(at.x-160,at.y-40-26*(1-Mathf.Exp(-3*t)),320,p.text,Mathf.RoundToInt(58*grow),Fade(p.color,a),0);
+            Line(at.x-160,Mathf.Max(118,at.y-40-26*(1-Mathf.Exp(-3*t))),320,p.text,Mathf.RoundToInt(58*grow),Fade(p.color,a),0);
         }
     }
     void Update2D()
     {
         if(cursor!=lastCursor){lastCursor=cursor;lit=0;}
         lit=Mathf.MoveTowards(lit,1,Time.unscaledDeltaTime*7);
-        barHero=Mathf.MoveTowards(barHero,shownHero,Time.deltaTime*34);barRival=Mathf.MoveTowards(barRival,shownRival,Time.deltaTime*34);
+        barHero=Mathf.MoveTowards(barHero,shownHero,Time.deltaTime*5);barRival=Mathf.MoveTowards(barRival,shownRival,Time.deltaTime*5);
     }
     readonly Vector2[] tags=new Vector2[3];
     void OnGUI()
@@ -143,9 +150,9 @@ public partial class Yard
             Popups(w,h);
         }
         int count=Choices().Length;
-        for(int i=0;i<count;i++)if(GUI.Button(Slot(i,count,w,h),"",GUIStyle.none)){Choose(i);break;}
+        for(int i=0;i<count;i++)if(GUI.Button(Slot(i,count,w,h,fight),"",GUIStyle.none)){Choose(i);break;}
     }
-    static Rect Slot(int i,int count,float w,float h){float step=(w-32)/count;return new Rect(20+i*step,h-113,step-8,74);}
+    static Rect Slot(int i,int count,float w,float h,bool tall){float step=(w-32)/count;return new Rect(20+i*step,tall?h-139:h-113,step-8,tall?100:74);}
     RenderTexture onBlack, onWhite;
     int painted, settle;
     bool fontMoved, listening;
@@ -155,7 +162,7 @@ public partial class Yard
         if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
         var k=new System.HashCode();
         k.Add(fight);k.Add(resolving);k.Add(bay);k.Add(routes);k.Add(briefing);k.Add(settings);k.Add(smashing);k.Add(scan);
-        k.Add(cursor);k.Add(lit);k.Add(note);k.Add(shownHero);k.Add(shownRival);k.Add(barHero);k.Add(barRival);k.Add(charge);k.Add(round);
+        k.Add(cursor);k.Add(lit);k.Add(note);k.Add(shownHero);k.Add(shownRival);k.Add(barHero);k.Add(barRival);k.Add(st.heat);k.Add(st.last);k.Add(st.arm);k.Add(st.leg);k.Add(st.up);k.Add(round);
         k.Add(data.player.Count);k.Add(data.wins);k.Add(data.losses);k.Add(ours);k.Add(theirs);
         foreach(var c in Choices())k.Add(c);
         int now=k.ToHashCode();
@@ -189,14 +196,34 @@ public partial class Yard
         Sprite("hud_shade",0,0,w,128,Fade(Ink,.78f));GUI.matrix=keep;
         if(fight)
         {
-            Fighter(true,w,"CRUSHER",Mathf.RoundToInt(shownHero),Roster.Hull(ours),barHero,Phosphor);
-            Fighter(false,w,"COMPACTOR",Mathf.RoundToInt(shownRival),Roster.Hull(theirs),barRival,Amber);
-            float pw=300;
-            Plate(w/2-pw/2,14,pw,58,Fade(Ink,.74f),Fade(resolving?Phosphor:Alarm,.8f));
-            Line(w/2-pw/2,14,pw,resolving?"EXCHANGE":"RIVAL'S NEXT MOVE",15,Fade(resolving?Phosphor:Alarm,1),0,false);
-            Line(w/2-pw/2+10,34,pw-20,resolving?note:Forecast,24,Color.white,0);
-            Line(w/2-150,79,120,"POWER",16,Phosphor,1,false);
-            for(int i=0;i<3;i++)Sprite("hud_cell",w/2-18+i*40,81,46,20,charge>i?Phosphor:new Color(1,1,1,.16f));
+            Fighter(true,w,"CRUSHER",Mathf.RoundToInt(shownHero),rules.hull,barHero,Phosphor);
+            Fighter(false,w,"COMPACTOR  /  "+Bout.Moods[mood].ToUpper(),Mathf.RoundToInt(shownRival),rules.foe,barRival,Amber);
+            float pw=384,px=w/2-pw/2;
+            Plate(px,10,pw,72,Fade(Ink,.74f),Fade(resolving?Phosphor:Alarm,.8f));
+            Line(px,9,pw,resolving?"EXCHANGE":st.up>0?"BOOSTED! WHAT WILL IT DO?":"WHAT WILL IT DO?",16,resolving?Phosphor:Alarm,0,false);
+            if(resolving)Line(px+10,38,pw-20,note,24,Color.white,0);
+            else
+            {
+                float at=px+12;
+                foreach(int r in Likely())
+                {
+                    float wide=(pw-24)*tell[r]/10f;
+                    Block(at,31,wide-2,46,ActTone[r]);
+                    Line(at+4,28,wide-10,Bout.Acts[r].ToUpper(),21,Ink,0,true,false);
+                    Line(at+4,50,wide-10,tell[r]+" IN 10",20,Ink,0,true,false);
+                    at+=wide;
+                }
+            }
+            // heat: a gamble, so it changes colour the moment it starts paying
+            var warm=st.heat>=3?Alarm:st.heat>=2?Amber:Phosphor;
+            Block(px+20,88,344,22,Fade(Ink,.6f));
+            Line(px+6,87,78,"HEAT",16,warm,1,false);
+            for(int i=0;i<Bout.Limit;i++)Sprite("hud_cell",px+92+i*36,89,42,20,st.heat>i?warm:new Color(1,1,1,.16f));
+            Line(px+246,87,130,st.heat>=2?"HITS +"+Bout.Hot:"",16,warm,-1);
+            Block(w-368,92,286,20,Fade(Ink,.72f));
+            if(st.last<Bout.Vent)Block(88,92,280,20,Fade(Ink,.72f));
+            if(st.last<Bout.Vent)Line(94,91,268,Bout.Moves[st.last].ToUpper()+" AGAIN COSTS +2 HEAT",15,Ice,-1,false);
+            Joint(w-362,"WEAPON",st.arm);Joint(w-222,"DRIVE",st.leg);
         }
         else
         {
@@ -248,25 +275,28 @@ public partial class Yard
         }
         float b=y+270;
         if(routes){Line(x+24,b+16,pw-48,"Next wreck and its part power",18,Ice,-1,false);return;}
-        string[] head={"ATTACK","HULL","SPEED"};float[] most={26,130,9};
-        float[] val={Roster.Damage(fit),Roster.Hull(fit),Roster.Speed(fit)};
-        for(int i=0;i<3;i++)
+        // the numbers the fight actually uses
+        var b_=rules;
+        string[] head=briefing?new[]{"HEALTH","SMASH","RUSH"}:new[]{"HEALTH","STRIKE","BRACE","SLIP"};
+        int[] val=briefing?new[]{b_.foe,b_.smash,b_.rush}:new[]{b_.hull,b_.stop,b_.brace,b_.slip},most=briefing?new[]{22,8,5}:new[]{15,6,6,5};
+        float gap=(pw-40)/head.Length;
+        for(int i=0;i<head.Length;i++)
         {
-            float cx=x+24+i*108;
-            Line(cx,b-2,100,head[i],14,Fade(tone,.95f),-1,false);
-            Line(cx,b+12,100,i==2?val[i].ToString("0.0"):val[i].ToString("0"),28,Color.white);
-            Cells(cx,b+48,94,val[i]/most[i],0,9,tone,false);
+            float cx=x+24+i*gap;
+            Line(cx,b-2,gap,head[i],14,Fade(tone,.95f),-1,false);
+            Line(cx,b+12,gap,val[i].ToString(),28,Color.white);
+            Cells(cx,b+48,gap-12,(float)val[i]/most[i],0,6,tone,false);
         }
     }
     void Commands(float w,float h)
     {
-        string say=fight&&resolving?"":settings?"Choose a switch mode, scan interval or speech setting.":briefing?"Winner takes one part. Compactor waits for your choice.":routes?"Drive to a wreck, then smash it to salvage the part.":note;
-        Line(26,h-154,w-52,say,23,Color.white,0,false);
+        string say=fight&&resolving?"":settings?"Choose a switch mode, scan interval or speech setting.":briefing?"Today it's a "+Bout.Moods[mood]+": it "+Bout.Habits[mood]+". Winner takes a part.":routes?"Drive to a wreck, then smash it to salvage the part.":note;
+        Line(26,fight?h-180:h-154,w-52,say,23,Color.white,0,false);
         var list=Choices();
         bool idle=smashing||resolving;
         for(int i=0;i<list.Length;i++)
         {
-            var r=Slot(i,list.Length,w,h);
+            var r=Slot(i,list.Length,w,h,fight);
             bool hot=i==cursor&&!idle;
             float a=idle?.35f:1;
             if(hot)
@@ -277,10 +307,11 @@ public partial class Yard
             }
             else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.78f*a),Fade(Phosphor,.42f*a));
             string title=list[i];
-            if(fight&&i<Moves().Count)
+            if(fight)
             {
-                Line(r.x+12,r.y+8,r.width-24,title.ToUpper(),27,hot?Ink:Fade(Color.white,a),0,true,!hot);
-                Line(r.x+12,r.y+42,r.width-24,Moves()[i].Detail,18,hot?Ink:Fade(Phosphor,a),0,false,!hot);
+                var lines=Outcomes(i,out bool burns);
+                Line(r.x+12,r.y+4,r.width-24,burns?title.ToUpper()+": OVERHEATS":title.ToUpper(),27,hot?Ink:Fade(burns?Alarm:Color.white,a),0,true,!hot);
+                for(int k=0;k<lines.Count;k++)Line(r.x+10,r.y+38+k*25,r.width-20,lines[k],20,hot?Ink:Fade(k==0?Color.white:Ice,a),0,false,!hot);
             }
             else Line(r.x+12,r.y+18,r.width-24,title.ToUpper(),28,hot?Ink:Fade(Color.white,a),0,true,!hot);
             if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Amber);
