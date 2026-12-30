@@ -123,7 +123,7 @@ public partial class Yard
         {
             Place(count,w,h);
             Panels(w,h);
-            if(stage==Stage.Fight)Overlay(w,h);
+            if(stage==Stage.Fight&&page!=Page.Help)Overlay(w,h);
             Popups(w,h);
         }
         if(smashing||resolving||stage==Stage.Drive)return;
@@ -330,7 +330,10 @@ public partial class Yard
                 rows.Add(new[]{Slots[i],Title(p),part.does,Mk(p)>1?"Mk 2: "+part.two:"Second copy: "+part.two});
             }
         }
-        const float pw=402;float x=w-pw-26,row=look?34:96,ph=86+rows.Count*row+8,y0=Mathf.Max(78,(h-170-ph)/2+40);
+        const float pw=402;float x=w-pw-26,row=look?34:96;
+        // Large text leaves less room: tighten the rows so the card always ends above the choices.
+        float room=h-158-62;row=Mathf.Min(row,(room-94)/rows.Count);bool brief=!look&&row<88;
+        float ph=86+rows.Count*row+8,y0=Mathf.Clamp((h-170-ph)/2+40,62,h-158-ph);
         Plate(x,y0,pw,ph,Fade(Ink,.84f),Fade(look?Amber:Phosphor,.75f));
         Line(x+22,y0+8,pw-44,over,17,look?Amber:Phosphor,-1,false);
         Line(x+22,y0+26,pw-44,head.ToUpper(),42,Color.white);
@@ -343,7 +346,7 @@ public partial class Yard
             Line(x+22,at+3,pw-44,r[0].ToUpper(),15,on?Amber:Phosphor,-1,false);
             Line(x+22,at+18,pw-44,r[1],27,Color.white);
             Line(x+22,at+47,pw-44,r[2],18,Ice,-1,false);
-            Line(x+22,at+68,pw-44,r[3],16,r[3].StartsWith("Mk")?Amber:Fade(Ice,.68f),-1,false);
+            if(!brief)Line(x+22,at+68,pw-44,r[3],16,r[3].StartsWith("Mk")?Amber:Fade(Ice,.68f),-1,false);
         }
     }
     void Commands(float w,float h)
@@ -363,7 +366,7 @@ public partial class Yard
                     Plate(r.x-swell,r.y-swell,r.width+swell*2,r.height+swell*2,Hot,Color.Lerp(Hot,Color.white,.7f));
                 }
                 else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.78f),Fade(Phosphor,.42f));
-                string sub=stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:stage==Stage.Salvage&&i<run.salvage.Count?Worth(run.salvage[i]).Split(':')[0]:"";
+                string sub=list[i]=="Menu"?"":stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:stage==Stage.Salvage&&i<run.salvage.Count?Worth(run.salvage[i]).Split(':')[0]:"";
                 Line(r.x+12,r.y+(sub==""?18:8),r.width-24,list[i].ToUpper(),28,hot?Ink:Color.white,0,true,!hot);
                 if(sub!="")Line(r.x+10,r.y+41,r.width-20,sub,18,hot?Ink:Ice,0,false,!hot);
                 if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Hot);

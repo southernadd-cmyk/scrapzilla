@@ -144,7 +144,7 @@ public partial class Yard : MonoBehaviour
 #if UNITY_WEBGL && !UNITY_EDITOR
         SayMove("");
 #endif
-        if(settings){ChooseMenu(pick);return;}
+        if(settings){cursor=n;ChooseMenu(pick);return;} // a tap can land on a choice that is not highlighted
         if(pick=="Menu"){Open(Page.Menu);return;}
         if(pick=="New run"){if(stage==Stage.Champion)Fresh();else Open(Page.Fresh);return;}
         switch(stage)
