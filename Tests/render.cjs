@@ -67,7 +67,7 @@ const fail=m=>{throw Error(m)};
   console.log('Yard',s.yard.n,s.yard.goal,'by',rules.CREWS[s.yard.crew].name,s.yard.hazards.join('+'),':',turns-from,'turns, now',s.mode,'|',s.note)}
  // two switches: Space moves, Enter selects, nothing advances by itself. The run is still there after a reload.
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
- await click('Controls');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('New run');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
+ await click('Menu');await until(s=>s.mode==='menu','menu');await click('Settings');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('Back');await until(s=>s.mode==='menu','back to the menu');await pick('New run');await until(s=>s.mode==='fresh','asks first');await pick('Start again');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
  await page.waitForTimeout(4000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
  await pick(s.choices[2]);await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
  // doing nothing but bracing should lose

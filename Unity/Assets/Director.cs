@@ -15,7 +15,7 @@ public partial class Yard
 
     void Follow()
     {
-        Shot want=stage==Stage.Drive?Shot.Drive:stage==Stage.Fight?(resolving?Shot.Clash:Shot.Ring):Shot.Bay;
+        Shot want=stage==Stage.Drive?Shot.Drive:stage==Stage.Fight?(resolving&&!own.reducedMotion?Shot.Clash:Shot.Ring):Shot.Bay;
         var cam=eye.GetComponent<Camera>();
         Vector3 pos,aim;float fov=38,pace=5,ap=.0052f;
         // narrower screens open the lens so the whole lane still fits
@@ -59,6 +59,8 @@ public partial class Yard
         steady=Vector3.Lerp(steady,pos,k);lookAt=Vector3.Lerp(lookAt,aim,k);
         cam.fieldOfView=Mathf.Lerp(cam.fieldOfView,fov,k);
         trauma=Mathf.MoveTowards(trauma,0,Time.deltaTime*1.9f);
+        // Reduced motion: the camera holds still and never shakes.
+        if(own.reducedMotion){eye.position=steady;eye.LookAt(lookAt);return;}
         float t=Time.time,shake=trauma*trauma;
         float N(float s,float f)=>Mathf.PerlinNoise(s,t*f)-.5f;
         // operator's hands: slow drift, plus the jolt of a hit

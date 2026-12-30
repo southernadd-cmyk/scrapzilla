@@ -19,9 +19,8 @@ public partial class Yard : MonoBehaviour
     Stage stage;
     Transform eye, hero;
     readonly Transform[] junk=new Transform[30];
-    int cursor, target=-1;
-    bool scan=true;
-    float next, turn;
+    int target=-1;
+    float turn;
     string note="";
     static readonly Vector3 home=new Vector3(0,0,-24);
     static readonly string[] Slots={"Weapon","Hull","Drive"};
@@ -29,13 +28,20 @@ public partial class Yard : MonoBehaviour
     void Start()
     {
         useGUILayout=false;
-        scan=PlayerPrefs.GetInt("autoScan",1)==1;
-        pace=PlayerPrefs.GetInt("scanPace",0);
-        voice=PlayerPrefs.GetInt("readMoves",1)==1;
         BuildYard();
+        Heed();
+        // Settings from before the hub version carry over once.
+        if(own.fresh&&PlayerPrefs.HasKey("autoScan"))
+        {
+            if(PlayerPrefs.GetInt("autoScan",1)==0)HubChange("{\"autoScan\":false}");
+            if(PlayerPrefs.GetInt("readMoves",1)==0)HubChange("{\"ttsEnabled\":false}");
+        }
         LoadParts();
         BuildLane();
-        if(PlayerPrefs.HasKey(Key))run=JsonUtility.FromJson<Run>(PlayerPrefs.GetString(Key));
+        // Each hub player has a run of their own. Only the game opened by itself looks for its older save.
+        string kept=HubLoad("run");
+        if(string.IsNullOrEmpty(kept)&&own.mode=="alone")kept=PlayerPrefs.GetString(Key,"");
+        if(!string.IsNullOrEmpty(kept))try{run=JsonUtility.FromJson<Run>(kept);}catch(System.ArgumentException){run=null;}
         if(run==null||run.kit==null||run.kit.Length!=3||run.yard==null||run.yard.kinds.Count==0)Fresh();
         else
         {
@@ -51,8 +57,7 @@ public partial class Yard : MonoBehaviour
     void Save()
     {
         run.stage=(int)stage;
-        PlayerPrefs.SetString(Key,JsonUtility.ToJson(run));
-        PlayerPrefs.Save();
+        HubSave("run",JsonUtility.ToJson(run));
     }
     static double Roll()=>Mathf.Min(Random.value,.999999f);
     static int Dice(int n)=>(int)(Roll()*n);
@@ -83,7 +88,6 @@ public partial class Yard : MonoBehaviour
         hero.position=home;hero.rotation=Quaternion.identity;previous=home;
         Rewind();
     }
-    void Rewind(){cursor=0;next=Time.time+Delay;spoken="";}
     bool Bay=>stage<Stage.Drive;
 
     static readonly Dictionary<string,string> Acts=new Dictionary<string,string>{{"drive","Drive"},{"over","Overdrive"},{"knock","Knock"},{"cut","Cut"},{"burn","Burn"},{"spin","Spin"},{"stun","Stun"},{"stab","Stab"},{"punch","Punch"},
@@ -93,29 +97,30 @@ public partial class Yard : MonoBehaviour
     bool Resting=>st.body>1&&(Brawl.Parts[run.kit[1]].id=="cage"||Brawl.Parts[run.kit[1]].id=="telly");
     string[] Choices()
     {
-        if(settings)return new[]{scan?"Use 2 switches":"Use 1 switch","Scan "+Delay+"s",voice?"Speech off":"Speech on","New run","Back"};
+        if(settings)return MenuChoices();
         switch(stage)
         {
-            case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
-            case Stage.Garage:return new[]{Slots[0],Slots[1],Slots[2],"Start yard","Controls"};
-            case Stage.Road:return new[]{"Left road","Right road","Controls"};
-            case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
-            case Stage.Lost:return new[]{"Try again","Other roads","New run","Controls"};
-            case Stage.Champion:return new[]{"New run","Controls"};
-            case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).ToArray();
+            case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Menu").ToArray();
+            case Stage.Garage:return new[]{Slots[0],Slots[1],Slots[2],"Start yard","Menu"};
+            case Stage.Road:return new[]{"Left road","Right road","Menu"};
+            case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Append("Menu").ToArray();
+            case Stage.Lost:return new[]{"Try again","Other roads","New run","Menu"};
+            case Stage.Champion:return new[]{"New run","Menu"};
+            case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).Append("Menu").ToArray();
         }
         return new[]{"Driving"};
     }
     string Aim(Brawl.Yard y)=>y.goal=="hold"?"Hold the spot":y.goal=="heist"?"Grab 3 crates":y.goal=="boss"?"Wreck the boss":"Wreck them all";
     // Everyone who will really turn up, and what the yard has lying about.
     static IEnumerable<IGrouping<string,string>> Lineup(Brawl.Yard y)=>y.kinds.Concat(y.next).GroupBy(k=>k);
-    string Scout(Brawl.Yard y)=>Brawl.Goals[y.goal]+". Rivals: "+string.Join(", ",Lineup(y).Select(g=>(g.Count()>1?g.Count()+" ":"")+Name(g.Key)))+". "+string.Join(". ",y.hazards.Select(z=>Brawl.Hazards[z].Split(':')[0]));
+    string Scout(Brawl.Yard y)=>Brawl.Goals[y.goal]+". Rivals: "+string.Join(", ",Lineup(y).Select(g=>(g.Count()>1?g.Count()+" ":"")+Name(g.Key)))+". "+(y.hazards.Count==0?"Open ground":string.Join(". ",y.hazards.Select(z=>Brawl.Hazards[z].Split(':')[0])));
     string Hint()=>run.yard.key.Count<3?"Try different gear.":"It can be won with: "+string.Join(", ",run.yard.key.Select(p=>Brawl.Parts[p].name))+".";
     string Worth(int part)=>run.bag.Count(p=>p==part)==0?"New":run.bag.Count(p=>p==part)==1?"Makes yours Mk 2: "+Brawl.Parts[part].two:"Spare";
     // What the highlighted choice means, in one or two short lines.
     string[] Detail(int n)
     {
         if(settings||stage==Stage.Drive)return new[]{""};
+        if(n>=Choices().Length-1&&Choices()[n]=="Menu")return new[]{"Pause for as long as you like",own.embedded?"Help, settings, new run or exit":"Help, settings or new run"};
         if(stage==Stage.Wreck&&n<3)return new[]{Brawl.Parts[run.finds[n]].does};
         if(stage==Stage.Garage&&n<3)
         {
@@ -137,24 +142,11 @@ public partial class Yard : MonoBehaviour
         if(smashing||resolving||n>=Choices().Length)return;
         string pick=Choices()[n];
 #if UNITY_WEBGL && !UNITY_EDITOR
-        if(voice)SayMove("");
+        SayMove("");
 #endif
-        if(settings)
-        {
-            if(n==0)scan=!scan;
-            if(n==1)pace=(pace+1)%5;
-            if(n==2)voice=!voice;
-            if(n>=3)settings=false;
-            PlayerPrefs.SetInt("autoScan",scan?1:0);
-            PlayerPrefs.SetInt("scanPace",pace);
-            PlayerPrefs.SetInt("readMoves",voice?1:0);
-            PlayerPrefs.Save();
-            Rewind();
-            if(n==3)Fresh();
-            return;
-        }
-        if(pick=="Controls"){settings=true;Rewind();return;}
-        if(pick=="New run"){Fresh();return;}
+        if(settings){ChooseMenu(pick);return;}
+        if(pick=="Menu"){Open(Page.Menu);return;}
+        if(pick=="New run"){if(stage==Stage.Champion)Fresh();else Open(Page.Fresh);return;}
         switch(stage)
         {
             case Stage.Wreck:
@@ -165,7 +157,7 @@ public partial class Yard : MonoBehaviour
                 var have=Owned(n);int now=System.Array.IndexOf(have,run.kit[n]);
                 run.kit[n]=have[(now+1)%have.Length];
                 note=have.Length>1?Title(run.kit[n])+" fitted. "+Brawl.Parts[run.kit[n]].does+".":"That's your only "+Slots[n].ToLower()+". Wreck rivals to win more.";
-                Refit();cursor=n;Save();
+                Refit();cursor=n;parked=false;Save();
                 if(have.Length>1)StartCoroutine(Fit(n));
                 return;
             case Stage.Salvage:
@@ -250,16 +242,12 @@ public partial class Yard : MonoBehaviour
     }
     void Update()
     {
-        Share();
+        Heed();Share();
+        if(smashing||resolving||stage==Stage.Drive)HubPress(); // presses made while something plays out never carry over
         if(smashing)return;
         if(!resolving&&stage!=Stage.Drive)
         {
-            int count=Choices().Length;
-            if(cursor>=count)cursor=0;
-            if(Input.GetKeyDown(KeyCode.Return)||Input.GetKeyDown(KeyCode.KeypadEnter)){Choose(cursor);return;}
-            if(Input.GetKeyDown(KeyCode.Space)||(scan&&!Reading()&&Time.time>=next)){cursor=(cursor+1)%count;next=Time.time+Delay;}
-            if(Reading())next=Time.time+Delay;
-            SpeakChoice();
+            Listen();
         }
         if(stage==Stage.Drive)Approach();
         if(smashing)return;

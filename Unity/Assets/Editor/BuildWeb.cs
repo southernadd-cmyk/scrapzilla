@@ -61,6 +61,12 @@ public static class BuildWeb
         CheckShaders();
         Generate();
         PlayerSettings.productName = "Scrapzilla Yard";
+        // Keep the download small: no splash picture, and code built for size.
+        PlayerSettings.SplashScreen.show=false;PlayerSettings.SplashScreen.showUnityLogo=false;
+        PlayerSettings.stripEngineCode=true;
+        PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL,ManagedStrippingLevel.Medium);
+        PlayerSettings.SetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL,UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize);
+        EditorUserBuildSettings.SetPlatformSettings("WebGL","CodeOptimization","disksizelto");
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
         var report = BuildPipeline.BuildPlayer(new[] { Path }, "build/WebGL", BuildTarget.WebGL, BuildOptions.None);
         if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Web build failed");

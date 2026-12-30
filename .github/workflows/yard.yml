@@ -16,6 +16,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet run --project Tests/Rules.csproj
+      - run: node --test Tests/hub.test.mjs
       - id: check
         env:
           READY: ${{ secrets.UNITY_LICENSE != '' && secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
@@ -62,6 +63,7 @@ jobs:
           npm install --prefix Tests --no-save playwright-core@1.52.0
           python3 -m http.server 8123 --bind 127.0.0.1 --directory "$PLAYER" &
           node Tests/render.cjs "$LABEL"
+          node Tests/hub.cjs "$PLAYER"
       - uses: actions/upload-artifact@v4
         if: always()
         with:

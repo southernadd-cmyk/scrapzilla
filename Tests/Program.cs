@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Collections.Generic;
 using System.Text.Json;
 
 // The game's rules must play every recorded turn exactly as the design does, event by event.
@@ -39,6 +40,24 @@ foreach(var line in File.ReadLines(File.Exists("Tests/turns.txt")?"Tests/turns.t
     turns++;
 }
 if(turns<1500||yards<500||fair<60)throw new Exception("Too few samples: "+turns+", "+yards);
+// Whatever you own, every yard on offer can be won, dooms none of your gear, and the last one always has its boss.
+{
+    var dice=new Random(7);var clock=System.Diagnostics.Stopwatch.StartNew();int many=0,eased=0;int Some(int slot){int p;do p=dice.Next(Brawl.Parts.Length);while(Brawl.Parts[p].slot!=slot);return p;}
+    while(clock.Elapsed.TotalSeconds<20)
+    {
+        int n=many%2==0?5:2+dice.Next(3);var bag=new List<int>{Some(0),Some(1),Some(2)};for(int i=dice.Next(6);i>0;i--)bag.Add(dice.Next(Brawl.Parts.Length));
+        int mom=dice.Next(6);var y=Brawl.Fair(n,dice.Next(n<3?4:8),bag,mom,dice.NextDouble);many++;if(y.eased>0)eased++;string where=$" (yard {n}, parts {string.Join(",",bag)})";
+        if(y.key.Count!=3)throw new Exception("A yard was never proved winnable"+where);
+        if(n==5&&(y.goal!="boss"||!y.next.Contains("K")))throw new Exception("The last yard lost its boss"+where);
+        foreach(int m in new[]{0,mom})
+        {
+            var key=y.key.ToArray();if(!Brawl.Solve(y,key,Brawl.Marks(key,bag),m))throw new Exception("The proven gear does not win"+where);
+            foreach(var k in Brawl.Kits(bag,dice.NextDouble,int.MaxValue))if(Brawl.Doomed(Brawl.Begin(y,k,Brawl.Marks(k,bag),m),k,Brawl.Marks(k,bag)))throw new Exception("Some gear is doomed from the start"+where);
+        }
+    }
+    if(many<300)throw new Exception("Too few yards checked: "+many);
+    Console.WriteLine($"{many} more yards checked for any gear, {eased} of them eased.");
+}
 Console.WriteLine($"{fair} yards proved winnable, {all/fair:0} ms each, slowest {slow:0} ms.");
 Console.WriteLine(yards+" yards and "+turns+" turns match the design, event by event.");
 
