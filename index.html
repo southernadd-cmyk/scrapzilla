@@ -24,10 +24,10 @@ p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
 const canvas=document.getElementById('unity-canvas'),bar=document.getElementById('unity-loading-bar'),fill=document.getElementById('fill'),warn=document.getElementById('unity-warning'),say=document.getElementById('say');
 function show(m,t){warn.textContent=m;warn.style.display='block';if(t!=='error')setTimeout(()=>warn.style.display='none',6000)}
 const s=document.createElement('script');
-s.src='Build/WebGL.loader.js?v=b8a9edb';
+s.src='Build/WebGL.loader.js?v=79671f9';
 s.onload=()=>createUnityInstance(canvas,{
- dataUrl:'Build/WebGL.data?v=b8a9edb',frameworkUrl:'Build/WebGL.framework.js?v=b8a9edb',
- codeUrl:'Build/WebGL.wasm?v=b8a9edb',
+ dataUrl:'Build/WebGL.data?v=79671f9',frameworkUrl:'Build/WebGL.framework.js?v=79671f9',
+ codeUrl:'Build/WebGL.wasm?v=79671f9',
  streamingAssetsUrl:'StreamingAssets',companyName:"DefaultCompany",productName:"Scrapzilla Yard",productVersion:"1.0",
  devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),showBanner:show
 },p=>{fill.style.transform='scaleX('+p+')';if(p>=.9)say.textContent='Stacking the wrecks'}).then(()=>{bar.style.opacity=0;setTimeout(()=>bar.style.display='none',600);canvas.focus()}).catch(e=>show(String(e),'error'));

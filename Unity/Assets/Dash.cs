@@ -160,7 +160,7 @@ public partial class Yard
         if(ram&&Project(Spot(st.press)+new Vector3(0,5.75f,0),w,h,out var top))
         {
             bool now=st.slam==1;
-            Line(top.x-90,top.y-24,180,resolving?"CRUSHER":now?"CRUSHER: NOW":"CRUSHER IN "+st.slam,18,now?Alarm:Amber,0);
+            Line(top.x-90,Mathf.Max(84,top.y-24),180,resolving?"CRUSHER":now?"CRUSHER: NOW":"CRUSHER IN "+st.slam,18,now?Alarm:Amber,0);
         }
         if(resolving)return;
         void Sign(float x,string word)
@@ -323,7 +323,7 @@ public partial class Yard
         Line(x+22,y0+26,pw-44,head.ToUpper(),42,Color.white);
         for(int i=0;i<rows.Count;i++)
         {
-            float at=y0+84+i*row;var r=rows[i];bool on=!look&&i==cursor;
+            float at=y0+84+i*row;var r=rows[i];bool on=!look&&i==(stage==Stage.Salvage?0:cursor);
             if(on)Block(x+10,at+2,pw-20,row-4,Fade(Amber,.20f));
             Block(x+22,at,pw-44,1,Fade(look?Amber:Phosphor,.28f));
             if(r.Length==2){Line(x+22,at+3,118,r[0].ToUpper(),17,Amber,-1,false);Line(x+144,at+2,pw-166,r[1],19,Color.white,-1,false);continue;}

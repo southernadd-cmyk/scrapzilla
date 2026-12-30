@@ -99,7 +99,7 @@ public partial class Yard : MonoBehaviour
             case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
             case Stage.Garage:return new[]{Slots[0],Slots[1],Slots[2],"Start yard","Controls"};
             case Stage.Road:return new[]{"Left road","Right road","Controls"};
-            case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Concat(run.salvage.Count<5?new[]{"Controls"}:new string[0]).ToArray();
+            case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Append("Controls").ToArray();
             case Stage.Lost:return new[]{"Try again","Other roads","New run","Controls"};
             case Stage.Champion:return new[]{"New run","Controls"};
             case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).ToArray();
@@ -127,6 +127,8 @@ public partial class Yard : MonoBehaviour
         if(stage==Stage.Salvage&&n<run.salvage.Count){int p=run.salvage[n];return new[]{Worth(p)+". "+Brawl.Parts[p].does,"Fitted now: "+Title(run.kit[Brawl.Parts[p].slot])};}
         if(stage==Stage.Lost&&n==0)return new[]{"Same yard. "+Hint()};
         if(stage==Stage.Lost&&n==1)return new[]{"Pick from two new yards"};
+        // Once a yard is decided the old choices no longer fit where everyone stands.
+        if(stage==Stage.Fight&&Brawl.Over(st)!="")return new[]{"",""};
         if(stage==Stage.Fight)return new[]{Meaning(options[n])+Gain(options[n]),Result(options[n])};
         return new[]{""};
     }
@@ -220,7 +222,7 @@ public partial class Yard : MonoBehaviour
             Refit();Save();return;
         }
         run.wins++;run.mom=st.mom;run.rescued=false;
-        var found=st.got.Distinct().Take(5).ToList();bool choose=found.Count>2&&run.n<Brawl.Yards;
+        var found=st.got.Distinct().Take(4).ToList();bool choose=found.Count>2&&run.n<Brawl.Yards;
         string gained=found.Count==0?"No parts won":choose?"Keep 2 of these parts":"Won "+string.Join(", ",found.Select(p=>Brawl.Parts[p].name));
         if(!choose)run.bag.AddRange(found);
         if(Brawl.Met(st,run.yard)){int extra=Dice(Brawl.Parts.Length);run.bag.Add(extra);gained+=". Contract bonus: "+Brawl.Parts[extra].name;}
