@@ -6,10 +6,8 @@ using System.Runtime.InteropServices;
 // Putting a turn into words, and sharing the game's state with speech and the browser checks.
 public partial class Yard
 {
-    int pace;
-    bool resolving, settings, voice;
+    bool resolving;
     string spoken="";
-    float Delay=>new[]{1.5f,2f,3f,4f,1f}[pace];
     static string Name(string k)=>Brawl.Kinds[k].name;
     string Meaning(Brawl.Option o)
     {
@@ -66,7 +64,7 @@ public partial class Yard
     bool Reading()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        return voice && ReadingMove()!=0;
+        return ReadingMove()!=0;
 #else
         return false;
 #endif
@@ -74,7 +72,7 @@ public partial class Yard
     // Mirrors the game state to the page, so browser checks read facts rather than pixels.
     [System.Serializable] class Facts
     {
-        public string mode,note,over; public int cursor,tier,fps,turns; public bool busy,scan;
+        public string mode,note,over; public int cursor,tier,fps,turns; public bool busy,scan,parked,paused; public string highlight; public bool calm,big,contrast,speech; public float interval;
         public string[] choices,details; public float[] spots; public int[] kit,mk,bag;
         public Brawl.Yard yard; public Brawl.State fight; public Brawl.Option[] options; public Brawl.Option last;
     }
@@ -82,12 +80,12 @@ public partial class Yard
     void Share()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        int key=(cursor,resolving||smashing,settings,(int)stage,scan,note,st?.turn??0,run.n).GetHashCode();
+        int key=(cursor,resolving||smashing,(int)page*4+(parked?1:0)+(paused?2:0)+ownVersion*32,(int)stage,scan,note,st?.turn??0,run.n).GetHashCode();
         if(key==sharedKey&&Time.unscaledTime<shareAt)return;
         sharedKey=key;shareAt=Time.unscaledTime+.5f;
-        string mode=settings?"settings":stage.ToString().ToLower();
+        string mode=settings?page.ToString().ToLower():stage.ToString().ToLower();
         bool fighting=stage==Stage.Fight;
-        ShareState(JsonUtility.ToJson(new Facts{mode=mode,note=note,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving||stage==Stage.Drive,scan=scan,
+        ShareState(JsonUtility.ToJson(new Facts{mode=mode,note=note,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving||stage==Stage.Drive,scan=scan,parked=parked,paused=paused,highlight=own.highlight,calm=own.reducedMotion,big=own.largeText,contrast=own.highContrast,speech=own.speech,interval=Delay,
             choices=Choices(),details=Enumerable.Range(0,Choices().Length).Select(i=>string.Join(" / ",Detail(i))).ToArray(),spots=spots,kit=run.kit,mk=Marks,bag=run.bag.ToArray(),yard=run.yard,
             fight=st??new Brawl.State(),options=fighting?options.ToArray():new Brawl.Option[0],last=last??new Brawl.Option(),over=st==null?"":Brawl.Over(st),turns=st?.turn??0}));
 #endif
@@ -100,13 +98,14 @@ public partial class Yard
     void SpeakChoice()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
-        string label=Choices()[cursor];
-        if(voice && spoken!=label)
-        {
-            string intro=spoken==""?note+". "+(stage==Stage.Fight?Situation():""):"";
-            SayMove(intro+label+". "+string.Join(". ",Detail(cursor)));
-            spoken=label;
-        }
+        // The resting stop tells you how things stand; each choice then says what it does.
+        string label=cursor<0?"~":Choices()[cursor];
+        if(spoken==label)return;
+        string intro=spoken==""?(settings?MenuNote():note+(stage==Stage.Fight?". "+Situation():""))+". ":"";
+        if(page==Page.Help&&spoken=="")foreach(var g in Guide)intro+=g[0]+": "+g[1]+". ";
+        string line=intro+(cursor<0?"":label+". "+string.Join(". ",Detail(cursor)));
+        if(line!="")SayMove(line);
+        spoken=label;
 #endif
     }
 }

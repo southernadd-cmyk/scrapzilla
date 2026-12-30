@@ -58,6 +58,8 @@ public partial class Yard
         }
         lane.gameObject.SetActive(false);
     }
+    // The move under the highlight, if it is on one.
+    Brawl.Option Aimed=>!settings&&cursor>=0&&cursor<options.Count?options[cursor]:null;
     static void Tone(Mesh m,Color c){m.colors=new[]{c,c,c,c};}
     // Lights the spaces: where the highlighted choice goes, and which spaces are then about to be hit.
     void Light()
@@ -66,7 +68,7 @@ public partial class Yard
         var path=new bool[Brawl.N];
         if(!resolving)
         {
-            var then=Brawl.Act(st,options[Mathf.Min(cursor,options.Count-1)],run.kit,Marks,true);
+            var then=Aimed==null?st:Brawl.Act(st,Aimed,run.kit,Marks,true);
             foreach(var f in then.foes)
             {
                 if(f.aim<0||f.wait>0)continue;
@@ -80,10 +82,10 @@ public partial class Yard
         }
         for(int i=0;i<Brawl.N;i++)
         {
-            bool open=!resolving&&options.Any(o=>o.x==i),hot=!resolving&&options[Mathf.Min(cursor,options.Count-1)].x==i;
+            bool open=!resolving&&options.Any(o=>o.x==i),hot=!resolving&&Aimed!=null&&Aimed.x==i;
             bool hold=st.goal=="hold"&&st.spot==i;
-            Tone(rim[i],hot?new Color(1,.62f,.12f,1):open?new Color(.36f,1,.72f,.65f):hold?new Color(1,.8f,.25f,.9f):new Color(.7f,.8f,.8f,.13f));
-            Tone(fill[i],danger[i]>0?new Color(1,.10f,.04f,.95f):path[i]?new Color(1,.12f,.04f,.34f):hot?new Color(1,.58f,.12f,.5f):hold?new Color(1,.8f,.25f,.34f):Color.clear);
+            Tone(rim[i],hot?Hot:open?new Color(.36f,1,.72f,.65f):hold?new Color(1,.8f,.25f,.9f):new Color(.7f,.8f,.8f,.13f));
+            Tone(fill[i],danger[i]>0?new Color(1,.10f,.04f,.95f):path[i]?new Color(1,.12f,.04f,.34f):hot?Fade(Hot,.5f):hold?new Color(1,.8f,.25f,.34f):Color.clear);
         }
     }
     void BuildProps(Brawl.Yard y)
@@ -209,7 +211,7 @@ public partial class Yard
                 if(a.wait>0)Puff(smoke,a.t.position+Vector3.up*1.9f,Vector3.up*.7f,.6f,1.2f,SteamTone,.45f);
             }
         }
-        if(!resolving&&(lightKey!=(st.turn,cursor))){lightKey=(st.turn,cursor);Light();}
+        if(!resolving&&(lightKey!=(st.turn,settings?-2:cursor))){lightKey=(st.turn,settings?-2:cursor);Light();}
     }
     (int,int) lightKey;
 
@@ -280,7 +282,7 @@ public partial class Yard
     // One turn: the rules decide everything at once, then each thing that happened is acted out in order.
     IEnumerator Turn(Brawl.Option o)
     {
-        resolving=true;last=o;note=Choices()[cursor];
+        resolving=true;last=o;note=Choices()[At];
         var n=Brawl.Act(st,o,run.kit,Marks);
         if(o.d!=0)Self.dir=o.d;
         action=Self.x;Light();

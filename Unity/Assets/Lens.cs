@@ -8,6 +8,7 @@ public class Lens : MonoBehaviour
     public Vector3 sun=Vector3.up;
     public int tier=2;
     public float fps;
+    public bool still;
     public Shade shade;
     public Texture onBlack, onWhite;
     int ceiling=3, frames, calm, slow;
@@ -66,6 +67,7 @@ public class Lens : MonoBehaviour
     {
         Fit();
         fade=Mathf.MoveTowards(fade,1,Time.deltaTime*2.6f);
+        if(still)flash=Color.black;
         flash=Color.Lerp(flash,Color.black,Time.deltaTime*9);
         // loading and tab switches are not slowness
         if(Time.unscaledDeltaTime>.3f&&!pinned)return;
@@ -99,7 +101,7 @@ public class Lens : MonoBehaviour
         film.SetVector("_Focus",new Vector4(focus,aperture,aperture*1.4f,dof?1:0));
         film.SetVector("_Look",new Vector4(exposure*fade*fade,1,0,ao?1:0));
         film.SetVector("_Flash",new Vector4(flash.r,flash.g,flash.b,fade));
-        film.SetFloat("_Seed",Time.frameCount%61);
+        film.SetFloat("_Seed",still?0:Time.frameCount%61);
         src.wrapMode=TextureWrapMode.Clamp;
         RenderTexture shade=null;
         if(ao)

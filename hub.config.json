@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "id": "scrapzilla",
+  "title": "Scrapzilla",
+  "description": "Build a robot from scrap and fight five yards. Shove rivals into crushers, live wires and each other. Turn based, with no timers.",
+  "version": "0.9",
+  "launchPath": "./",
+  "image": "cover.webp",
+  "standalone": true,
+  "profileSaves": 1,
+  "controls": {
+    "oneSwitch": "Wait for the highlight, then press your switch to choose.",
+    "speech": true,
+    "timers": false,
+    "twoSwitch": "Next switch moves. Select switch chooses."
+  },
+  "hubs": { "switch": false, "benny": false }
+}

@@ -67,9 +67,21 @@ export function doomed(s,kit,mk,d=3){if(s.hp<=0)return true;if(!d||over(s)==='wo
 export function solve(y,kit,mk,mom=0){let s=begin(y,kit,mk,mom);while(!over(s)){let b=-1e9,c=null;for(const o of options(s,kit,mk)){const a=act(s,o,kit,mk);let q;if(over(a))q=value(a);else{q=-1e9;for(const p of options(a,kit,mk))q=Math.max(q,value(act(a,p,kit,mk)))}if(q>b){b=q;c=o}}s=act(s,c,kit,mk)}return over(s)==='won'}
 export function kits(bag,roll,most){const u=k=>[...new Set(bag)].filter(p=>PARTS[p].slot===k).sort((a,b)=>a-b),all=[];for(const a of u(0))for(const b of u(1))for(const c of u(2))all.push([a,b,c]);while(all.length>most)all.splice(roll()*all.length|0,1);return all}
 export const marks=(kit,bag)=>kit.map(p=>bag.filter(q=>q===p).length>1?2:1);
-export function fair(n,crew,bag,mom=0,roll=Math.random){let y=null;for(let t=0;t<12;t++){y=yard(n,crew,roll);const list=kits(bag,roll,8);if(list.some(k=>doomed(begin(y,k,marks(k,bag),mom),k,marks(k,bag))))continue;const win=list.find(k=>solve(y,k,marks(k,bag),mom));if(win){y.key=win;return y}}
- // Nothing that hard could be proved winnable, so ease off: fewer rivals, no hazards.
- y=yard(1,crew%4,roll);y.n=n;y.key=[];return y}
+// Every yard goes through the same proof, however many tries it takes. Each set of failures eases the next ones a little:
+// fewer rivals, then fewer to come, then no hazards. The goal and the boss always stay.
+export const TRIES=12,EASE=5;
+export function ease(y,k){
+ if(k>0&&y.kinds.length>2){y.kinds.pop();y.at.pop()}
+ if(k>1)y.next=y.next.slice(k>3?-1:k>2?-2:-3);
+ if(k>2){Object.assign(y,{hazards:[],press:-1,oil:-1,wire:-1,belt:0,pit:false,drums:[]});if(y.deal==='scrap')y.deal='clean'}
+ if(k>3&&y.kinds.length>1){y.kinds.pop();y.at.pop()}
+ return y}
+export function fair(n,crew,bag,mom=0,roll=Math.random){let y=null;for(let t=0;t<TRIES*EASE;t++){y=ease(yard(n,crew,roll),t/TRIES|0);y.eased=t/TRIES|0;
+  // Proved from a standing start as well as with the Momentum you bring.
+  const from=mom?[0,mom]:[0];
+  if(kits(bag,roll,1e9).some(k=>from.some(m=>doomed(begin(y,k,marks(k,bag),m),k,marks(k,bag)))))continue;
+  const win=kits(bag,roll,8).find(k=>from.every(m=>solve(y,k,marks(k,bag),m)));if(win){y.key=win;return y}}
+ y.key=[];return y}
 export const limit=y=>10+3*y.next.length;
 // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
 export const tank=y=>limit(y)+8;

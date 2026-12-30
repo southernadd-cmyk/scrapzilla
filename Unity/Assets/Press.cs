@@ -90,7 +90,7 @@ public partial class Yard
         {
             float t=Time.time-start;
             Breathe();
-            eye.position=view-hero.right*(.5f*Ease(t/1.4f))+Random.insideUnitSphere*(.16f*Mathf.Exp(-6*t));
+            eye.position=view-hero.right*(.5f*Ease(t/1.4f))+Random.insideUnitSphere*(own.reducedMotion?0:.16f*Mathf.Exp(-6*t));
             eye.LookAt(focus);
             tool.localRotation=Quaternion.Euler(40*Mathf.Exp(-4*t),0,0);
             yield return null;

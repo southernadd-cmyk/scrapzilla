@@ -12,22 +12,26 @@ h1{margin:0;font-size:clamp(48px,11vw,150px);line-height:.9;font-weight:800;text
 p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
 #track{width:min(520px,76vw);height:12px;background:#ffffff1f;transform:skewX(-14deg)}
 #fill{height:100%;width:100%;background:#ffae2e;transform-origin:left;transform:scaleX(0);transition:transform .25s}
+#live{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #unity-warning{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#7c1f12;color:#fff;padding:12px 18px;font-size:18px;display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
 <body>
-<canvas id="unity-canvas" tabindex="0" aria-label="Scrapzilla. Space moves the highlight, Enter selects."></canvas>
+<canvas id="unity-canvas" tabindex="0" aria-label="Scrapzilla. Wait for the highlight, then press your switch to choose."></canvas>
 <div id="unity-loading-bar" role="status"><h1>Scrapzilla</h1><div id="track"><div id="fill"></div></div><p id="say">Opening the yard</p></div>
 <div id="unity-warning" role="alert"></div>
+<div id="live" aria-live="polite"></div>
+<script src="hub.js?v=f115dfc"></script>
 <script>
+window.Hub=YardHub.create(window);
 const canvas=document.getElementById('unity-canvas'),bar=document.getElementById('unity-loading-bar'),fill=document.getElementById('fill'),warn=document.getElementById('unity-warning'),say=document.getElementById('say');
 function show(m,t){warn.textContent=m;warn.style.display='block';if(t!=='error')setTimeout(()=>warn.style.display='none',6000)}
 const s=document.createElement('script');
-s.src='Build/WebGL.loader.js?v=79671f9';
+s.src='Build/WebGL.loader.js?v=f115dfc';
 s.onload=()=>createUnityInstance(canvas,{
- dataUrl:'Build/WebGL.data?v=79671f9',frameworkUrl:'Build/WebGL.framework.js?v=79671f9',
- codeUrl:'Build/WebGL.wasm?v=79671f9',
+ dataUrl:'Build/WebGL.data?v=f115dfc',frameworkUrl:'Build/WebGL.framework.js?v=f115dfc',
+ codeUrl:'Build/WebGL.wasm?v=f115dfc',
  streamingAssetsUrl:'StreamingAssets',companyName:"DefaultCompany",productName:"Scrapzilla Yard",productVersion:"1.0",
  devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),showBanner:show
 },p=>{fill.style.transform='scaleX('+p+')';if(p>=.9)say.textContent='Stacking the wrecks'}).then(()=>{bar.style.opacity=0;setTimeout(()=>bar.style.display='none',600);canvas.focus()}).catch(e=>show(String(e),'error'));

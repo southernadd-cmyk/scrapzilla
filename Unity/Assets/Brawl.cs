@@ -67,7 +67,7 @@ public static class Brawl
     public static int[] Start=>new[]{Id("digger"),Id("grille"),Id("wheels")};
 
     [Serializable] public class Foe { public int id; public string k; public int x,hp,dir,aim=-1,wait,bare,part; public Foe Copy()=>(Foe)MemberwiseClone(); }
-    [Serializable] public class Yard { public int n,crew,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal="",goal="wreck"; public int spot=-1; public List<int> crates=new List<int>(),key=new List<int>(); }
+    [Serializable] public class Yard { public int n,crew,eased,press=-1,oil=-1,wire=-1,belt; public bool pit; public List<int> drums=new List<int>(); public List<string> hazards=new List<string>(),kinds=new List<string>(); public List<int> at=new List<int>(); public List<string> next=new List<string>(); public List<int> loot=new List<int>(); public string deal="",goal="wreck"; public int spot=-1; public List<int> crates=new List<int>(),key=new List<int>(); }
     [Serializable] public class State
     {
         public int x,hp,max,turn,arm,body,legs,charge,press,slam,tough,fuel,oil,wire,belt; public bool pit;
@@ -115,14 +115,14 @@ public static class Brawl
         return y;
     }
     // A yard is only offered if some gear you own is known to win it, and no gear you own is doomed from the start.
-    static bool Doomed(State s,int[] kit,int[] mk,int d=3)
+    public static bool Doomed(State s,int[] kit,int[] mk,int d=3)
     {
         if(s.hp<=0)return true;
         if(d==0||Over(s)=="won")return false;
         foreach(var o in Options(s,kit,mk))if(!Doomed(Act(s,o,kit,mk),kit,mk,d-1))return false;
         return true;
     }
-    static bool Solve(Yard y,int[] kit,int[] mk,int mom)
+    public static bool Solve(Yard y,int[] kit,int[] mk,int mom)
     {
         var s=Begin(y,kit,mk,mom);
         while(Over(s)=="")
@@ -148,7 +148,7 @@ public static class Brawl
         if(s.goal=="heist"&&s.crates.Count>0)v-=s.crates.Count*8+s.crates.Min(x=>Math.Abs(x-s.x));
         return v;
     }
-    static List<int[]> Kits(List<int> bag,Func<double> roll,int most)
+    public static List<int[]> Kits(List<int> bag,Func<double> roll,int most)
     {
         int[] Of(int k)=>bag.Distinct().Where(p=>Parts[p].slot==k).OrderBy(p=>p).ToArray();
         var all=new List<int[]>();
@@ -157,18 +157,30 @@ public static class Brawl
         return all;
     }
     public static int[] Marks(int[] kit,List<int> bag)=>kit.Select(p=>bag.Count(q=>q==p)>1?2:1).ToArray();
+    // Every yard goes through the same proof, however many tries it takes. Each set of failures eases the next ones a little:
+    // fewer rivals, then fewer to come, then no hazards. The goal and the boss always stay.
+    const int Tries=12,Ease=5;
+    static void Soften(Yard y,int k)
+    {
+        void Leave(){int last=y.kinds.Count-1;y.kinds.RemoveAt(last);y.at.RemoveAt(last);}
+        if(k>0&&y.kinds.Count>2)Leave();
+        if(k>1){int keep=k>3?1:k>2?2:3;if(y.next.Count>keep)y.next.RemoveRange(0,y.next.Count-keep);}
+        if(k>2){y.hazards.Clear();y.press=y.oil=y.wire=-1;y.belt=0;y.pit=false;y.drums.Clear();if(y.deal=="scrap")y.deal="clean";}
+        if(k>3&&y.kinds.Count>1)Leave();
+    }
     public static Yard Fair(int n,int crew,List<int> bag,int mom,Func<double> roll)
     {
-        Yard y;
-        for(int t=0;t<12;t++)
+        Yard y=null;
+        for(int t=0;t<Tries*Ease;t++)
         {
-            y=Draw(n,crew,roll);var list=Kits(bag,roll,8);
-            if(list.Any(k=>Doomed(Begin(y,k,Marks(k,bag),mom),k,Marks(k,bag))))continue;
-            var win=list.Find(k=>Solve(y,k,Marks(k,bag),mom));
+            y=Draw(n,crew,roll);Soften(y,t/Tries);y.eased=t/Tries;
+            // Proved from a standing start as well as with the Momentum you bring.
+            var from=mom>0?new[]{0,mom}:new[]{0};
+            if(Kits(bag,roll,int.MaxValue).Any(k=>from.Any(m=>Doomed(Begin(y,k,Marks(k,bag),m),k,Marks(k,bag)))))continue;
+            var win=Kits(bag,roll,8).Find(k=>from.All(m=>Solve(y,k,Marks(k,bag),m)));
             if(win!=null){y.key.AddRange(win);return y;}
         }
-        // Nothing that hard could be proved winnable, so ease off: fewer rivals, no second hazard.
-        y=Draw(1,crew%4,roll);y.n=n;return y;
+        return y;
     }
     public static int Limit(Yard y)=>10+3*y.next.Count;
     // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.

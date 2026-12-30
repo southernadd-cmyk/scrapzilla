@@ -41,6 +41,7 @@ public partial class Yard
             frameEdge=new GUIStyle{border=new RectOffset(32,32,32,32)};frameEdge.normal.background=Art("hud_edge");
         }
         if(Event.current.type!=EventType.Repaint)return;
+        if(own.highContrast)fill.a=edge.a=1;
         // the art carries an 8px margin for its glow
         var r=new Rect(x-8,y-8,w+16,h+16);
         GUI.color=fill.linear;frameFill.Draw(r,false,false,false,false);
@@ -57,8 +58,15 @@ public partial class Yard
         letter.font=heavy?bold:medium;
         letter.alignment=align==0?TextAnchor.MiddleCenter:align<0?TextAnchor.MiddleLeft:TextAnchor.MiddleRight;
         letter.fontSize=px;words.text=value;
+        // High contrast: full-strength letters on solid black.
+        bool strong=own.highContrast&&shadow;if(strong&&c.a>.2f)c=new Color(Mathf.Max(c.r,.55f),Mathf.Max(c.g,.55f),Mathf.Max(c.b,.55f),1);
         while(letter.fontSize>13&&letter.CalcSize(words).x>w)letter.fontSize--;
-        if(shadow)
+        if(strong&&value!=""&&Event.current.type==EventType.Repaint)
+        {
+            var size=letter.CalcSize(words);float left=align<0?x:align==0?x+(w-size.x)/2:x+w-size.x;
+            Block(left-6,y+2,size.x+12,px+6,Color.black);
+        }
+        else if(shadow)
         {
             letter.normal.textColor=new Color(0,0,0,.72f*c.a);
             GUI.Label(new Rect(x+1.4f,y+1.8f,w,px+10),words,letter);
@@ -90,7 +98,7 @@ public partial class Yard
             var p=popups[i];float t=Time.time-p.born;
             if(t>1.5f){popups.RemoveAt(i);continue;}
             if(!Project(p.at,w,h,out var at))continue;
-            float grow=t<.12f?1.7f-5.8f*t:1,a=Mathf.Clamp01((1.5f-t)*2.6f);
+            float grow=t<.12f&&!own.reducedMotion?1.7f-5.8f*t:1,a=Mathf.Clamp01((1.5f-t)*2.6f);
             Line(at.x-160,Mathf.Max(118,at.y-40-26*(1-Mathf.Exp(-3*t))),320,p.text,Mathf.RoundToInt(p.size*grow),Fade(p.color,a),0);
         }
     }
@@ -107,7 +115,7 @@ public partial class Yard
         if(run==null||!eye||!hero)return;
         bool paint=Event.current.type==EventType.Repaint;
         if(paint)Update2D();
-        float scale=Mathf.Min(Screen.width/1080f,Screen.height/630f);
+        float scale=Mathf.Min(Screen.width/1080f,Screen.height/630f)*Big;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         float w=Screen.width/scale,h=Screen.height/scale;
         int count=Choices().Length;
@@ -115,7 +123,7 @@ public partial class Yard
         {
             Place(count,w,h);
             Panels(w,h);
-            if(stage==Stage.Fight)Overlay(w,h);
+            if(stage==Stage.Fight&&page!=Page.Help)Overlay(w,h);
             Popups(w,h);
         }
         if(smashing||resolving||stage==Stage.Drive)return;
@@ -132,8 +140,9 @@ public partial class Yard
             foreach(var o in options)
             {
                 Project(Spot(o.x)+Vector3.back*1.3f,w,h,out var at);
-                tags.Add(new Rect(at.x-49,at.y+4+used[o.x]*51,98,48));used[o.x]++;
+                float tw=98/Big;tags.Add(new Rect(at.x-tw/2,at.y+4+used[o.x]*51,tw,48));used[o.x]++;
             }
+            tags.Add(new Rect(20,h-64,104,44));
         }
         if(spots.Length!=tags.Count*2)spots=new float[tags.Count*2];
         for(int i=0;i<tags.Count;i++){spots[i*2]=tags[i].center.x/w;spots[i*2+1]=tags[i].center.y/h;}
@@ -162,7 +171,7 @@ public partial class Yard
             bool now=st.slam==1;
             Line(top.x-90,Mathf.Max(84,top.y-24),180,resolving?"CRUSHER":now?"CRUSHER: NOW":"CRUSHER IN "+st.slam,18,now?Alarm:Amber,0);
         }
-        if(resolving)return;
+        if(resolving||settings)return;
         void Sign(float x,string word)
         {
             if(Project(Spot(x)+new Vector3(0,.05f,1.75f),w,h,out var p))Line(p.x-60,p.y-24,120,word,15,Amber,0,false);
@@ -182,12 +191,12 @@ public partial class Yard
         }
         for(int i=0;i<tags.Count;i++)
         {
-            var r=tags[i];bool hot=i==cursor;string word=Verb(options[i]).ToUpper();
+            var r=tags[i];bool hot=i==cursor;string word=i<options.Count?Verb(options[i]).ToUpper():"MENU";
             if(hot)
             {
                 float s=1+2*Ease(lit);
-                Sprite("glow",r.x-22,r.y-20,r.width+44,r.height+40,Fade(Amber,.45f));
-                Plate(r.x-s,r.y-s,r.width+s*2,r.height+s*2,Amber,new Color(1,.93f,.72f,1));
+                Sprite("glow",r.x-22,r.y-20,r.width+44,r.height+40,Fade(Hot,.45f));
+                Plate(r.x-s,r.y-s,r.width+s*2,r.height+s*2,Hot,Color.Lerp(Hot,Color.white,.7f));
             }
             else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.86f),Fade(Phosphor,.7f));
             Line(r.x+6,r.y+8,r.width-12,word,22,hot?Ink:Color.white,0,true,!hot);
@@ -201,7 +210,7 @@ public partial class Yard
     {
         if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
         var k=new System.HashCode();
-        k.Add((int)stage);k.Add(resolving);k.Add(settings);k.Add(smashing);k.Add(scan);k.Add(cursor);k.Add(stage==Stage.Fight?1:lit);k.Add(note);
+        k.Add((int)stage);k.Add(resolving);k.Add((int)page);k.Add(parked);k.Add(paused);k.Add(ownVersion);k.Add(smashing);k.Add(scan);k.Add(cursor);k.Add(stage==Stage.Fight?1:lit);k.Add(note);
         k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
         foreach(var c in Choices())k.Add(c);
         int now=k.ToHashCode();
@@ -229,6 +238,7 @@ public partial class Yard
     void PaintPanels(float w,float h)
     {
         // soft falloff behind text instead of solid bars, so the yard fills the screen
+        if(own.highContrast)Block(0,h-166,w,166,Color.black);
         Sprite("hud_shade",0,h-232,w,232,Fade(Ink,.93f));
         var keep=GUI.matrix;
         GUI.matrix=keep*Matrix4x4.TRS(new Vector3(0,128,0),Quaternion.identity,new Vector3(1,-1,1));
@@ -242,7 +252,7 @@ public partial class Yard
         }
         if(settings||stage!=Stage.Fight)
         {
-            if((stage<=Stage.Road||stage==Stage.Salvage)&&!settings)Card(w,h);
+            if(page==Page.Help||(stage<=Stage.Road||stage==Stage.Salvage)&&!settings)Card(w,h);
             Commands(w,h);
         }
     }
@@ -277,21 +287,24 @@ public partial class Yard
         bool met=Brawl.Met(st,run.yard);
         Line(w-488,56,460,"BONUS PART: "+Deal(run.yard)+"  ("+DealProgress()+")",18,met?Phosphor:Fade(Ice,.6f),1,false);
         if(resolving){Line(20,h-80,w-40,note.ToUpper(),34,Color.white,0);return;}
-        int at=Mathf.Min(cursor,options.Count-1);var say=Detail(at);
+        if(settings)return;
+        // Resting before the first choice: what just happened, or what you are here to do.
+        var say=cursor<0?new[]{"Your turn",note!=""?note:Brawl.Goals[st.goal]}:Detail(cursor);
         bool bad=say[1].ToLower().Contains("you take")||say[1].ToLower().Contains("you are wrecked");
-        Line(20,h-94,w-40,say[0],19,Ice,0,false);
-        Line(20,h-71,w-40,say[1],28,bad?new Color(1,.62f,.5f,1):Color.white,0);
-        Line(20,h-34,w-40,scan?"ONE SWITCH   /   ENTER selects":"TWO SWITCHES   /   SPACE moves   /   ENTER selects",16,Fade(Ice,.85f),0,false);
+        Line(134,h-94,w-268,say[0],19,Ice,0,false);
+        Line(134,h-71,w-268,say[1],28,bad?new Color(1,.62f,.5f,1):Color.white,0);
+        Line(134,h-34,w-268,Tip(),17,Fade(Ice,.85f),0,false);
     }
     // The bay's screen: your parts while you fit them, the yard while you choose where to go.
     void Card(float w,float h)
     {
         var rows=new List<string[]>();string over,head;
-        bool road=stage==Stage.Road,look=road||stage==Stage.Garage&&cursor==3;
-        if(look)
+        bool help=page==Page.Help,road=stage==Stage.Road,look=help||road||stage==Stage.Garage&&cursor==3;
+        if(help){over="HOW TO PLAY";head="Scrapzilla";rows.AddRange(Guide);}
+        else if(look)
         {
-            var y=road?run.roads[Mathf.Min(cursor,1)]:run.yard;
-            over=(road?(cursor==0?"LEFT ROAD":"RIGHT ROAD"):"NEXT")+"  /  YARD "+y.n+" OF "+Brawl.Yards;head=Brawl.Crews[y.crew].name;
+            var y=road?run.roads[Mathf.Min(At,1)]:run.yard;
+            over=(road?(At==0?"LEFT ROAD":"RIGHT ROAD"):"NEXT")+"  /  YARD "+y.n+" OF "+Brawl.Yards;head=Brawl.Crews[y.crew].name;
             rows.Add(new[]{"To clear it",Brawl.Goals[y.goal]});
             foreach(var g in Lineup(y))rows.Add(new[]{Name(g.Key)+(g.Count()>1?" x"+g.Count():""),Brawl.Kinds[g.Key].does});
             foreach(var z in y.hazards){var t=Brawl.Hazards[z].Split(':');rows.Add(new[]{t[0],char.ToUpper(t[1].Trim()[0])+t[1].Trim().Substring(1)});}
@@ -300,9 +313,9 @@ public partial class Yard
         else if(stage==Stage.Salvage)
         {
             over="CHOOSE "+run.picks+" TO KEEP";head="Salvage";
-            if(cursor<run.salvage.Count)
+            if(At<run.salvage.Count)
             {
-                int p=run.salvage[cursor];var part=Brawl.Parts[p];var worn=Brawl.Parts[run.kit[part.slot]];
+                int p=run.salvage[At];var part=Brawl.Parts[p];var worn=Brawl.Parts[run.kit[part.slot]];
                 rows.Add(new[]{Slots[part.slot],part.name,part.does,Worth(p)});
                 rows.Add(new[]{Slots[part.slot]+" fitted now",Title(run.kit[part.slot]),worn.does,Mk(run.kit[part.slot])>1?"Mk 2: "+worn.two:"Second copy: "+worn.two});
             }
@@ -317,25 +330,28 @@ public partial class Yard
                 rows.Add(new[]{Slots[i],Title(p),part.does,Mk(p)>1?"Mk 2: "+part.two:"Second copy: "+part.two});
             }
         }
-        const float pw=402;float x=w-pw-26,row=look?34:96,ph=86+rows.Count*row+8,y0=Mathf.Max(78,(h-170-ph)/2+40);
+        const float pw=402;float x=w-pw-26,row=look?34:96;
+        // Large text leaves less room: tighten the rows so the card always ends above the choices.
+        float room=h-158-62;row=Mathf.Min(row,(room-94)/rows.Count);bool brief=!look&&row<88;
+        float ph=86+rows.Count*row+8,y0=Mathf.Clamp((h-170-ph)/2+40,62,h-158-ph);
         Plate(x,y0,pw,ph,Fade(Ink,.84f),Fade(look?Amber:Phosphor,.75f));
         Line(x+22,y0+8,pw-44,over,17,look?Amber:Phosphor,-1,false);
         Line(x+22,y0+26,pw-44,head.ToUpper(),42,Color.white);
         for(int i=0;i<rows.Count;i++)
         {
-            float at=y0+84+i*row;var r=rows[i];bool on=!look&&i==(stage==Stage.Salvage?0:cursor);
-            if(on)Block(x+10,at+2,pw-20,row-4,Fade(Amber,.20f));
+            float at=y0+84+i*row;var r=rows[i];bool on=!look&&cursor>=0&&i==(stage==Stage.Salvage?0:cursor);
+            if(on)Block(x+10,at+2,pw-20,row-4,Fade(Hot,.20f));
             Block(x+22,at,pw-44,1,Fade(look?Amber:Phosphor,.28f));
             if(r.Length==2){Line(x+22,at+3,118,r[0].ToUpper(),17,Amber,-1,false);Line(x+144,at+2,pw-166,r[1],19,Color.white,-1,false);continue;}
             Line(x+22,at+3,pw-44,r[0].ToUpper(),15,on?Amber:Phosphor,-1,false);
             Line(x+22,at+18,pw-44,r[1],27,Color.white);
             Line(x+22,at+47,pw-44,r[2],18,Ice,-1,false);
-            Line(x+22,at+68,pw-44,r[3],16,r[3].StartsWith("Mk")?Amber:Fade(Ice,.68f),-1,false);
+            if(!brief)Line(x+22,at+68,pw-44,r[3],16,r[3].StartsWith("Mk")?Amber:Fade(Ice,.68f),-1,false);
         }
     }
     void Commands(float w,float h)
     {
-        Line(26,h-154,w-52,settings?"Choose a switch mode, scan speed or speech setting.":note,23,Color.white,0,false);
+        Line(26,h-154,w-52,settings?MenuNote():note,23,Color.white,0,false);
         bool idle=smashing||stage==Stage.Drive;
         if(!idle)
         {
@@ -346,16 +362,16 @@ public partial class Yard
                 if(hot)
                 {
                     float swell=1.5f+2.5f*Ease(lit);
-                    Sprite("glow",r.x-30,r.y-26,r.width+60,r.height+52,Fade(Amber,.34f));
-                    Plate(r.x-swell,r.y-swell,r.width+swell*2,r.height+swell*2,Amber,new Color(1,.93f,.72f,1));
+                    Sprite("glow",r.x-30,r.y-26,r.width+60,r.height+52,Fade(Hot,.34f));
+                    Plate(r.x-swell,r.y-swell,r.width+swell*2,r.height+swell*2,Hot,Color.Lerp(Hot,Color.white,.7f));
                 }
                 else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.78f),Fade(Phosphor,.42f));
-                string sub=stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:stage==Stage.Salvage&&i<run.salvage.Count?Worth(run.salvage[i]).Split(':')[0]:"";
+                string sub=list[i]=="Menu"?"":stage==Stage.Garage&&!settings?Detail(i)[0]:stage==Stage.Road&&!settings?Detail(i)[0]:stage==Stage.Salvage&&i<run.salvage.Count?Worth(run.salvage[i]).Split(':')[0]:"";
                 Line(r.x+12,r.y+(sub==""?18:8),r.width-24,list[i].ToUpper(),28,hot?Ink:Color.white,0,true,!hot);
                 if(sub!="")Line(r.x+10,r.y+41,r.width-20,sub,18,hot?Ink:Ice,0,false,!hot);
-                if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Amber);
+                if(hot)Sprite("hud_arrow",r.x+r.width/2-9,r.y-17,18,18,Hot);
             }
         }
-        Line(20,h-32,w-40,scan?"ONE SWITCH   /   ENTER selects":"TWO SWITCHES   /   SPACE moves   /   ENTER selects",16,Fade(Ice,.85f),0,false);
+        Line(20,h-32,w-40,Tip(),17,Fade(Ice,.85f),0,false);
     }
 }
