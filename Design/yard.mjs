@@ -76,12 +76,28 @@ export function ease(y,k){
  if(k>2){Object.assign(y,{hazards:[],press:-1,oil:-1,wire:-1,belt:0,pit:false,drums:[]});if(y.deal==='scrap')y.deal='clean'}
  if(k>3&&y.kinds.length>1){y.kinds.pop();y.at.pop()}
  return y}
-export function fair(n,crew,bag,mom=0,roll=Math.random){let y=null;for(let t=0;t<TRIES*EASE;t++){y=ease(yard(n,crew,roll),t/TRIES|0);y.eased=t/TRIES|0;
-  // Proved from a standing start as well as with the Momentum you bring.
-  const from=mom?[0,mom]:[0];
-  if(kits(bag,roll,1e9).some(k=>from.some(m=>doomed(begin(y,k,marks(k,bag),m),k,marks(k,bag)))))continue;
-  const win=kits(bag,roll,8).find(k=>from.every(m=>solve(y,k,marks(k,bag),m)));if(win){y.key=win;return y}}
- y.key=[];return y}
+function prove(y,bag,mom,roll){
+  const from=mom?[0,mom]:[0], all=kits(bag,roll,Infinity);
+  if(all.some(k=>from.some(m=>doomed(begin(y,k,marks(k,bag),m),k,marks(k,bag)))))return false;
+  const pool=y.eased===EASE?all:kits(bag,roll,8);
+  const win=pool.find(k=>from.every(m=>solve(y,k,marks(k,bag),m)));
+  if(!win)return false;
+  y.key=win;
+  return true;
+}
+export function fair(n,crew,bag,mom=0,roll=Math.random,allowDraw=null){
+  let y;
+  for(let t=0;t<TRIES*EASE;t++){
+    y=ease(yard(n,crew,roll),t/TRIES|0);y.eased=t/TRIES|0;
+    if((!allowDraw||allowDraw(y))&&prove(y,bag,mom,roll))return y;
+  }
+  for(const kind of ['B','X'])for(let x=0;x<=2;x++){
+    const reserve={...y,eased:EASE,deal:'clean',pit:true,belt:1,hazards:['belt','pit'],
+      kinds:[kind],at:[x],next:n===YARDS?['K']:[]};
+    if(prove(reserve,bag,mom,roll))return reserve;
+  }
+  throw new Error('No verified yard for this inventory');
+}
 export const limit=y=>10+3*y.next.length;
 // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
 export const tank=y=>limit(y)+8;

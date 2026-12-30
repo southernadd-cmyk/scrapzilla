@@ -40,6 +40,20 @@ foreach(var line in File.ReadLines(File.Exists("Tests/turns.txt")?"Tests/turns.t
     turns++;
 }
 if(turns<1500||yards<500||fair<60)throw new Exception("Too few samples: "+turns+", "+yards);
+// Force every ordinary draw to fail, including the last softened one.
+foreach(int stage in Enumerable.Range(1,Brawl.Yards))
+foreach(var inventory in new[]{Brawl.Start,new[]{3,3,9,26},new[]{0,16,18}})
+{
+    var rng=new Random(71+stage);
+    int rejected=0;
+    var owned=inventory.ToList();
+    var reserve=Brawl.Generate(stage,0,owned,5,rng.NextDouble,candidate=>{rejected++;return false;});
+    var gear=reserve.key.ToArray();
+    if(rejected!=60||gear.Length!=3||!gear.All(owned.Contains))throw new Exception("Unverified fallback");
+    if(stage==Brawl.Yards&&(reserve.goal!="boss"||!reserve.next.SequenceEqual(new[]{"K"})))throw new Exception("Missing Compactor");
+    foreach(int start in new[]{0,5})
+        if(!Brawl.Solve(reserve,gear,Brawl.Marks(gear,owned),start))throw new Exception("Unwinnable fallback");
+}
 // Whatever you own, every yard on offer can be won, dooms none of your gear, and the last one always has its boss.
 {
     var dice=new Random(7);var clock=System.Diagnostics.Stopwatch.StartNew();int many=0,eased=0;int Some(int slot){int p;do p=dice.Next(Brawl.Parts.Length);while(Brawl.Parts[p].slot!=slot);return p;}

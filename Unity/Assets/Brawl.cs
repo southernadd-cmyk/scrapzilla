@@ -170,17 +170,41 @@ public static class Brawl
     }
     public static Yard Fair(int n,int crew,List<int> bag,int mom,Func<double> roll)
     {
+        return Generate(n,crew,bag,mom,roll,null);
+    }
+    static bool Prove(Yard y,List<int> bag,int mom,Func<double> roll)
+    {
+        var from=mom>0?new[]{0,mom}:new[]{0};
+        var all=Kits(bag,roll,int.MaxValue);
+        if(all.Any(k=>from.Any(m=>Doomed(Begin(y,k,Marks(k,bag),m),k,Marks(k,bag)))))return false;
+        // Try all owned gear on the reserve layouts. Preserve normal generation's RNG stream.
+        var pool=y.eased==Ease?all:Kits(bag,roll,8);
+        var win=pool.Find(k=>from.All(m=>Solve(y,k,Marks(k,bag),m)));
+        if(win==null)return false;
+        y.key.AddRange(win);
+        return true;
+    }
+    internal static Yard Generate(int n,int crew,List<int> bag,int mom,Func<double> roll,
+        Func<Yard,bool> allowDraw)
+    {
         Yard y=null;
         for(int t=0;t<Tries*Ease;t++)
         {
             y=Draw(n,crew,roll);Soften(y,t/Tries);y.eased=t/Tries;
-            // Proved from a standing start as well as with the Momentum you bring.
-            var from=mom>0?new[]{0,mom}:new[]{0};
-            if(Kits(bag,roll,int.MaxValue).Any(k=>from.Any(m=>Doomed(Begin(y,k,Marks(k,bag),m),k,Marks(k,bag)))))continue;
-            var win=Kits(bag,roll,8).Find(k=>from.All(m=>Solve(y,k,Marks(k,bag),m)));
-            if(win!=null){y.key.AddRange(win);return y;}
+            if((allowDraw==null||allowDraw(y))&&Prove(y,bag,mom,roll))return y;
         }
-        return y;
+        // A rightward belt and open ends give even low-damage gear a way to win.
+        // Keep the objective and loot. The final reinforcement is still the Compactor.
+        foreach(string kind in new[]{"B","X"})
+        for(int x=0;x<=2;x++)
+        {
+            var reserve=new Yard{n=n,crew=crew,eased=Ease,goal=y.goal,spot=y.spot,
+                crates=y.crates,loot=y.loot,deal="clean",pit=true,belt=1,
+                hazards={"belt","pit"},kinds={kind},at={x}};
+            if(n==Yards)reserve.next.Add("K");
+            if(Prove(reserve,bag,mom,roll))return reserve;
+        }
+        throw new InvalidOperationException("No verified yard for this inventory");
     }
     public static int Limit(Yard y)=>10+3*y.next.Count;
     // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
