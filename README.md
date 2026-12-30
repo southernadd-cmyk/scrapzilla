@@ -1,8 +1,29 @@
 # Scrapzilla
 
-[Play it in the browser](https://southernadd-cmyk.github.io/scrapzilla/) (needs WebGL 2).
+**An untimed action-strategy game about building robots from junk and outsmarting rival machines.**
 
-Break open a wreck, fit your gear, then fight through five yards. Each choice is a space in the yard: Space moves the highlight and Enter selects. For automatic scanning, choose one switch in **Menu**. Rules and parts: [Design/yard-fight.md](Design/yard-fight.md).
+[Play Scrapzilla](https://southernadd-cmyk.github.io/scrapzilla/) · [Switch Game Hub](https://southernadd-cmyk.github.io/switch/) · [Hub accessibility guide](https://github.com/southernadd-cmyk/switch/blob/main/accessibility.md)
+
+The published Unity game requires a browser with WebGL 2. It is in active development.
+
+## How to play
+
+1. Crack open a wreck to find a part. Fit a weapon, hull and drive in the garage after scouting your first yard.
+2. Choose a position or action in a nine-space arena. Rivals show where they intend to strike; use that information to dodge, brace, attack and turn their attacks against them.
+3. Use hazards such as crushers and live wires, and build Momentum towards an Overdrive attack. Fuel limits the number of turns before damage begins, but the player has as much real-world time as needed to decide.
+4. Complete the yard's objective, recover parts and choose the next road. Equip your robot for the next crew and hazard combination; losing can unlock a new part and gives you another attempt.
+5. Fight through five yards to face the Compactor. There are 27 parts across the three equipment slots, so the route and gear choices matter as much as the fight.
+
+Details of the rules, equipment and objectives: [Design/yard-fight.md](Design/yard-fight.md).
+
+## Switch controls and accessibility
+
+- **One switch:** wait for the highlight, then press your switch to choose.
+- **Two switches:** press your Next switch to move the highlight; press your Select switch to choose.
+- Choose the scanning mode, scan speed and speech in **Menu**. Combat waits for an action rather than requiring quick or precisely timed button presses.
+- The Hub integration requests shared scan, speech and display preferences and provides an exit through the in-game menu. The game's browser storage supports separate runs for Hub player profiles; standalone play uses its own save.
+
+Speech depends on the browser. The Unity renderer still needs WebGL 2. Implementation and automated rules checks are not a claim of comprehensive physical-switch, screen-reader or WCAG conformance testing.
 
 The game steps its picture quality up or down to suit the computer. Add `?quality=low` or `?quality=high` to the address to fix it.
 
@@ -11,6 +32,7 @@ The game steps its picture quality up or down to suit the computer. Add `?qualit
 - `Unity/`: the game. `Tools/props.mjs` and `Tools/art.py` prepare its scanned models, textures and HUD art.
 - `Tools/parts/`: robot parts, packed for Unity by `Tests/pack.mjs`.
 - `index.html`, `Build/`: the published game, taken from the Breakers Yard workflow.
+- `hub.js` and `hub.config.json`: Hub integration and catalogue manifest.
 
 ## Credits
 
