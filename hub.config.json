@@ -14,5 +14,5 @@
     "timers": false,
     "twoSwitch": "Next switch moves. Select switch chooses."
   },
-  "hubs": { "switch": false, "benny": false }
+  "hubs": { "switch": true, "benny": false }
 }
