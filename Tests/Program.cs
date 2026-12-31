@@ -40,6 +40,32 @@ foreach(var line in File.ReadLines(File.Exists("Tests/turns.txt")?"Tests/turns.t
     turns++;
 }
 if(turns<1500||yards<500||fair<60)throw new Exception("Too few samples: "+turns+", "+yards);
+// An opening comparison must not equip, spend Momentum or change the yard.
+{
+    int Part(string id)=>Array.FindIndex(Brawl.Parts,p=>p.id==id);
+    var kit=Brawl.Start;
+    var bag=Enumerable.Range(0,Brawl.Parts.Length).ToList();
+    bag.Add(Part("cage"));bag.Add(Part("saw"));
+    var y=new Brawl.Yard{n=1,goal="heist",kinds={"B"},at={3},loot={1},crates={0,5,8}};
+    var before=Text(new{kit,bag,y});
+    Brawl.Preview Try(string id)=>Brawl.PreviewPart(y,kit,bag,0,Part(id));
+    var wheels=Try("wheels");var skis=Try("skis");
+    if(wheels.move!=2||skis.move!=1||wheels.objective||!skis.objective||!Brawl.Compare(y,wheels,skis).Contains("crate"))throw new Exception("First crate preview");
+    if(Try("saw").damage!=4||Try("cage").health!=5||wheels.health!=4)throw new Exception("Mk 2 comparison");
+    foreach(int part in bag.Distinct())
+        foreach(int momentum in new[]{0,Brawl.Full})
+        {
+            var preview=Brawl.PreviewPart(y,kit,bag,momentum,part);
+            if(preview.part!=part||preview.health<4||preview.damage<0||preview.move>=Brawl.N)throw new Exception("Invalid preview");
+        }
+    if(before!=Text(new{kit,bag,y}))throw new Exception("Comparison changed the run");
+    y.goal="hold";y.spot=5;
+    if(!Brawl.Compare(y,Try("wheels"),Try("skis")).Contains("hold"))throw new Exception("Hold comparison");
+    y.goal="boss";
+    if(!Brawl.Compare(y,Try("claw"),Try("saw")).Contains("Compactor"))throw new Exception("Boss advice");
+    Console.WriteLine("All 27 parts compared at empty and full Momentum.");
+}
+
 // Force every ordinary draw to fail, including the last softened one.
 foreach(int stage in Enumerable.Range(1,Brawl.Yards))
 foreach(var inventory in new[]{Brawl.Start,new[]{3,3,9,26},new[]{0,16,18}})

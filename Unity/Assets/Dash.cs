@@ -211,7 +211,7 @@ public partial class Yard
         if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
         var k=new System.HashCode();
         k.Add((int)stage);k.Add(resolving);k.Add((int)page);k.Add(parked);k.Add(paused);k.Add(ownVersion);k.Add(smashing);k.Add(scan);k.Add(cursor);k.Add(stage==Stage.Fight?1:lit);k.Add(note);
-        k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
+        k.Add(comparing);k.Add(alternative);k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
         foreach(var c in Choices())k.Add(c);
         int now=k.ToHashCode();
         if(!onBlack||onBlack.width!=Screen.width||onBlack.height!=Screen.height||!onBlack.IsCreated())
@@ -296,8 +296,31 @@ public partial class Yard
         Line(134,h-34,w-268,Tip(),17,Fade(Ice,.85f),0,false);
     }
     // The bay's screen: your parts while you fit them, the yard while you choose where to go.
+    void ComparisonCard(float w,float h)
+    {
+        const float width=432;
+        float x=w-width-26, top=62, height=Mathf.Min(364,h-top-158);
+        Plate(x,top,width,height,Fade(Ink,.94f),Phosphor);
+        float l=x+18, span=width-36;
+        Line(l,top+6,span,Slots[comparing].ToUpper()+"   /   "+Aim(run.yard).ToUpper(),22,Amber);
+        Line(l,top+34,span,"Turn 1: best damage and move may be separate",18,Ice,-1,false);
+        float row=(height-62)/2;
+        for(int i=0;i<2;i++)
+        {
+            var p=i==0?currentPart:sparePart;
+            float y=top+60+i*row;
+            Block(l,y,span,1,Fade(Phosphor,.5f));
+            Line(l,y+3,span,i==0?"FITTED":"ALTERNATIVE "+(alternative+1)+" OF "+spares.Length,16,i==0?Phosphor:Amber);
+            Line(l,y+23,span,Title(p.part),25,Color.white);
+            Line(l,y+52,span,p.Stats,20,Amber);
+            Line(l,y+78,span,Brawl.Parts[p.part].does,18,Ice,-1,false);
+            if(Mk(p.part)>1)Line(l,y+100,span,"Mk 2: "+Brawl.Parts[p.part].two,17,Phosphor,-1,false);
+        }
+    }
+
     void Card(float w,float h)
     {
+        if(comparing>=0){ComparisonCard(w,h);return;}
         var rows=new List<string[]>();string over,head;
         bool help=page==Page.Help,road=stage==Stage.Road,look=help||road||stage==Stage.Garage&&cursor==3;
         if(help){over="HOW TO PLAY";head="Scrapzilla";rows.AddRange(Guide);}

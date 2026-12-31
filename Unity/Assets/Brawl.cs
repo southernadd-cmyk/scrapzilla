@@ -207,6 +207,52 @@ public static class Brawl
         throw new InvalidOperationException("No verified yard for this inventory");
     }
     public static int Limit(Yard y)=>10+3*y.next.Count;
+    // Compare legal openings from a fresh copy, never the live fight or the yard solver.
+    // Damage and travel are independent maxima before the rival response.
+    public class Preview
+    {
+        public int part,health,damage,move;
+        public bool objective;
+        public string Stats=>"Health "+health+"   /   Damage "+damage+"   /   Move "+move;
+    }
+    public static Preview PreviewPart(Yard yard,int[] fitted,List<int> bag,int mom,int part)
+    {
+        int[] kit=(int[])fitted.Clone();
+        kit[Parts[part].slot]=part;
+        var marks=Marks(kit,bag);
+        var start=Begin(yard,kit,marks,mom);
+        var result=new Preview{part=part,health=start.hp};
+        foreach(var option in Options(start,kit,marks))
+        {
+            var action=Act(start,option,kit,marks,true);
+            int damage=0;
+            foreach(var foe in start.foes)
+                if(foe.k!="D")damage+=foe.hp-(action.Who(foe.id)?.hp??0);
+            result.damage=Math.Max(result.damage,damage);
+            result.move=Math.Max(result.move,Math.Abs(action.x-start.x));
+            if(yard.goal=="hold"||yard.goal=="heist")
+            {
+                var end=Act(start,option,kit,marks);
+                if(end.hp>0&&(end.held>0||end.crates.Count<start.crates.Count))result.objective=true;
+            }
+        }
+        return result;
+    }
+    public static string Compare(Yard yard,Preview a,Preview b)
+    {
+        string NameOf(Preview p)=>Parts[p.part].name;
+        if(a.objective!=b.objective)return NameOf(a.objective?a:b)+(yard.goal=="heist"?" can collect a crate on turn one.":" can hold the spot on turn one.");
+        bool Has(string id)=>Parts[a.part].id==id||Parts[b.part].id==id;
+        if(Has("stilts")&&(yard.wire>=0||yard.press>=0||yard.drums.Count>0))
+            return "Insulated legs protect against "+(yard.wire>=0?"the live wire.":yard.press>=0?"the crusher.":"exploding drums.");
+        if(yard.goal=="boss"&&Has("claw"))return "The Compactor is too heavy to hook or throw.";
+        if(a.health!=b.health)return NameOf(a.health>b.health?a:b)+" gives you more starting health.";
+        if(a.damage!=b.damage)return NameOf(a.damage>b.damage?a:b)+" can deal more damage on turn one.";
+        if(a.move!=b.move)return NameOf(a.move>b.move?a:b)+" can move farther on turn one.";
+        if(a.objective)return yard.goal=="heist"?"Both can collect a crate on turn one.":"Both can hold the spot on turn one.";
+        return "Same opening numbers. Compare the special effects.";
+    }
+
     // Turns of fuel. Once it runs dry you lose 1 health a turn, so nobody can dodge forever.
     public static int Tank(Yard y)=>Limit(y)+8;
     public static int Hull(int[] kit,int[] mk)=>4+(Parts[kit[1]].id=="cage"&&mk[1]>1?1:0)+(Parts[kit[2]].id=="stilts"&&mk[2]>1?1:0);
