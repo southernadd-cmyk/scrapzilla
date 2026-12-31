@@ -95,9 +95,51 @@ public partial class Yard : MonoBehaviour
         {"grille","Brace"},{"boiler","Blast"},{"cage","Brace"},{"washer","Spin both"},{"telly","Dazzle"},{"fridge","Freeze"},{"toaster","Repair"},{"battery","Charge"},{"vacuum","Suck in"}};
     string Verb(Brawl.Option o)=>o.d!=0||o.act=="over"?Acts[o.act]:Resting?"Brace":Acts[Brawl.Parts[run.kit[1]].id];
     bool Resting=>st.body>1&&(Brawl.Parts[run.kit[1]].id=="cage"||Brawl.Parts[run.kit[1]].id=="telly");
+    // A temporary comparison, never written to the run or applied to the model until Fit.
+    int comparing=-1, alternative;
+    int[] spares;
+    Brawl.Preview currentPart, sparePart;
+    string[] CompareChoices()=>spares.Length>1?new[]{"Keep fitted","Fit part","Next part","Read again"}:new[]{"Keep fitted","Fit part","Read again"};
+    string Effect(int p)=>Brawl.Parts[p].does+(Mk(p)>1?". Mk 2: "+Brawl.Parts[p].two:"");
+    string ReadPart(Brawl.Preview p)=>Title(p.part)+". "+Effect(p.part)+". "+p.Stats;
+    string ComparisonSpeech()=>Aim(run.yard)+". Best damage and movement on turn one can be different moves. Fitted: "+ReadPart(currentPart)+". Alternative: "+ReadPart(sparePart)+". "+note;
+    void ComparePart()
+    {
+        sparePart=Brawl.PreviewPart(run.yard,run.kit,run.bag,run.mom,spares[alternative]);
+        note=Brawl.Compare(run.yard,currentPart,sparePart);
+        Rewind();
+    }
+    void Garage(int slot)
+    {
+        spares=Owned(slot).Where(p=>p!=run.kit[slot]).ToArray();
+        if(spares.Length==0)
+        {
+            note="That's your only "+Slots[slot].ToLower()+". Wreck rivals to win more.";
+            Rewind();return;
+        }
+        comparing=slot;alternative=0;
+        currentPart=Brawl.PreviewPart(run.yard,run.kit,run.bag,run.mom,run.kit[slot]);
+        ComparePart();
+    }
+    void CompareChoice(string pick)
+    {
+        if(pick=="Next part"){alternative=(alternative+1)%spares.Length;ComparePart();return;}
+        if(pick=="Read again"){Rewind();return;}
+        int slot=comparing;
+        comparing=-1;
+        if(pick=="Fit part")
+        {
+            run.kit[slot]=sparePart.part;
+            note=Title(sparePart.part)+" fitted. "+Effect(sparePart.part)+".";
+            Refit();Save();StartCoroutine(Fit(slot));
+        }
+        else {note=Title(run.kit[slot])+" still fitted.";Rewind();}
+    }
+
     string[] Choices()
     {
         if(settings)return MenuChoices();
+        if(comparing>=0)return CompareChoices();
         switch(stage)
         {
             case Stage.Wreck:return run.finds.Select(p=>Brawl.Parts[p].name).Append("Menu").ToArray();
@@ -120,12 +162,18 @@ public partial class Yard : MonoBehaviour
     string[] Detail(int n)
     {
         if(settings||stage==Stage.Drive)return new[]{""};
+        if(comparing>=0)
+        {
+            if(n==0)return new[]{Title(currentPart.part)};
+            if(n==1)return new[]{Title(sparePart.part)};
+            return new[]{Choices()[n]=="Next part"?"Compare another":"Both parts"};
+        }
         if(n>=Choices().Length-1&&Choices()[n]=="Menu")return new[]{"Pause for as long as you like",own.embedded?"Help, settings, new run or exit":"Help, settings or new run"};
         if(stage==Stage.Wreck&&n<3)return new[]{Brawl.Parts[run.finds[n]].does};
         if(stage==Stage.Garage&&n<3)
         {
             int p=run.kit[n],spare=Owned(n).Length-1;
-            return new[]{Title(p),spare>0?spare+(spare==1?" other to try":" others to try"):"No others yet"};
+            return new[]{Title(p),spare>0?"Compare with "+spare+(spare==1?" spare":" spares"):"No others yet"};
         }
         if(stage==Stage.Garage&&n==3)return new[]{"Yard "+run.n+" of "+Brawl.Yards,Scout(run.yard)};
         if(stage==Stage.Road&&n<2)return new[]{Aim(run.roads[n]),Scout(run.roads[n])};
@@ -145,6 +193,7 @@ public partial class Yard : MonoBehaviour
         SayMove("");
 #endif
         if(settings){cursor=n;ChooseMenu(pick);return;} // a tap can land on a choice that is not highlighted
+        if(comparing>=0){CompareChoice(pick);return;}
         if(pick=="Menu"){Open(Page.Menu);return;}
         if(pick=="New run"){if(stage==Stage.Champion)Fresh();else Open(Page.Fresh);return;}
         switch(stage)
@@ -154,12 +203,7 @@ public partial class Yard : MonoBehaviour
                 return;
             case Stage.Garage:
                 if(n==3){Rewind();Enter();return;}
-                var have=Owned(n);int now=System.Array.IndexOf(have,run.kit[n]);
-                run.kit[n]=have[(now+1)%have.Length];
-                note=have.Length>1?Title(run.kit[n])+" fitted. "+Brawl.Parts[run.kit[n]].does+".":"That's your only "+Slots[n].ToLower()+". Wreck rivals to win more.";
-                Refit();cursor=n;parked=false;Save();
-                if(have.Length>1)StartCoroutine(Fit(n));
-                return;
+                Garage(n);return;
             case Stage.Salvage:
                 int got=run.salvage[n];run.bag.Add(got);run.salvage.RemoveAt(n);run.picks--;
                 note=Title(got)+" kept.";

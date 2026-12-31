@@ -83,7 +83,7 @@ public partial class Yard
         int key=(cursor,resolving||smashing,(int)page*4+(parked?1:0)+(paused?2:0)+ownVersion*32,(int)stage,scan,note,st?.turn??0,run.n).GetHashCode();
         if(key==sharedKey&&Time.unscaledTime<shareAt)return;
         sharedKey=key;shareAt=Time.unscaledTime+.5f;
-        string mode=settings?page.ToString().ToLower():stage.ToString().ToLower();
+        string mode=comparing>=0?"compare":settings?page.ToString().ToLower():stage.ToString().ToLower();
         bool fighting=stage==Stage.Fight;
         ShareState(JsonUtility.ToJson(new Facts{mode=mode,note=note,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving||stage==Stage.Drive,scan=scan,parked=parked,paused=paused,highlight=own.highlight,calm=own.reducedMotion,big=own.largeText,contrast=own.highContrast,speech=own.speech,interval=Delay,
             choices=Choices(),details=Enumerable.Range(0,Choices().Length).Select(i=>string.Join(" / ",Detail(i))).ToArray(),spots=spots,kit=run.kit,mk=Marks,bag=run.bag.ToArray(),yard=run.yard,
@@ -102,6 +102,7 @@ public partial class Yard
         string label=cursor<0?"~":Choices()[cursor];
         if(spoken==label)return;
         string intro=spoken==""?(settings?MenuNote():note+(stage==Stage.Fight?". "+Situation():""))+". ":"";
+        if(comparing>=0&&spoken=="")intro=ComparisonSpeech()+" ";
         if(page==Page.Help&&spoken=="")foreach(var g in Guide)intro+=g[0]+": "+g[1]+". ";
         string line=intro+(cursor<0?"":label+". "+string.Join(". ",Detail(cursor)));
         if(line!="")SayMove(line);

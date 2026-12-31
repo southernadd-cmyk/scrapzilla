@@ -14,6 +14,12 @@ The published Unity game requires a browser with WebGL 2. It is in active develo
 4. Complete the yard's objective, recover parts and choose the next road. Equip your robot for the next crew and hazard combination; losing can unlock a new part and gives you another attempt.
 5. Fight through five yards to face the Compactor. There are 27 parts across the three equipment slots, so the route and gear choices matter as much as the fight.
 
+### Compare parts in the garage
+
+Select Weapon, Hull or Drive when you have a spare. Compare the fitted part with an alternative for this yard. **Next part** cycles through additional spares. **Read again** repeats the comparison when speech is enabled. **Keep fitted** returns without changing anything. **Fit part** installs the alternative.
+
+Health is your starting health. Damage is the most health you can take from rivals with one opening action. Move is the furthest you can end up from your starting space with one opening action. These figures are calculated before rivals and conveyors move, and can come from different actions. Advice about collecting a crate or holding a spot includes the rest of the turn.
+
 Details of the rules, equipment and objectives: [Design/yard-fight.md](Design/yard-fight.md).
 
 ## Switch controls and accessibility

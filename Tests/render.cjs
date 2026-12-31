@@ -47,7 +47,12 @@ const fail=m=>{throw Error(m)};
  await open();let s=await until(s=>s.mode==='wreck','three wrecks');await settle();await shot(label);
  const find=s.choices[0];await click(find);await page.waitForTimeout(1300);await shot('drive');
  s=await until(s=>s.mode==='garage'&&!s.busy,'part recovered');if(s.bag.length!==4||rules.PARTS[s.kit[0]].name!==find)fail('Wreck gave the wrong part '+JSON.stringify(s.kit));await settle();await shot('garage');
- const was=s.kit[0];await click('Weapon');s=await until(s=>s.kit[0]!==was&&!s.busy,'weapon changes');await page.waitForTimeout(gpu?700:2500);await shot('refit');
+ const was=s.kit[0];await click('Weapon');
+ s=await until(s=>s.mode==='compare','weapon comparison');
+ if(s.kit[0]!==was||!s.details[0].includes(find)||!s.details[1].includes('Excavator'))fail('Wrong comparison or early refit');
+ await shot('compare');await click('Keep fitted');
+ s=await until(s=>s.mode==='garage','keep gear');if(s.kit[0]!==was)fail('Cancelled refit changed gear');
+ await click('Weapon');await click('Fit part');s=await until(s=>s.kit[0]!==was&&!s.busy,'weapon changes');await page.waitForTimeout(gpu?700:2500);await shot('refit');
  // the first yard shows its rivals before it starts
  await until(s=>s.cursor===3,'scan reaches Start yard');await shot('briefing');
  await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight');await settle();await shot('fight');
@@ -60,7 +65,12 @@ const fail=m=>{throw Error(m)};
  // Salvage: keep two of what was recovered, one at a time.
   if(s.mode==='salvage'){await settle();await shot('salvage'+y);for(let k=0;k<2;k++){s=await until(s=>s.mode==='salvage'&&!s.busy,'salvage');const bag=s.bag.length,name=s.choices[0];await click(name);s=await until(s=>s.bag.length===bag+1,'part kept');if(rules.PARTS[s.bag[bag]].name!==name)fail('Kept the wrong part')}s=await until(s=>s.mode==='road','roads after salvage')}
   if(s.mode==='road'){if(s.details.slice(0,2).some(d=>!/Rivals: /.test(d)))fail('A road hides its rivals');await settle();await shot('road'+y);await click(y%2?'Left road':'Right road')}else if(s.mode==='champion')break;
-  s=await until(s=>s.mode==='garage'&&!s.busy,'garage');for(const slot of ['Weapon','Hull','Drive'])if(Math.random()<.6)await click(slot);
+  s=await until(s=>s.mode==='garage'&&!s.busy,'garage');for(const slot of ['Weapon','Hull','Drive'])if(Math.random()<.6){
+   const index=['Weapon','Hull','Drive'].indexOf(slot);
+   const spare=s.bag.some(p=>p!==s.kit[index]&&rules.PARTS[p].slot===index);
+   await click(slot);
+   if(spare){await click('Fit part');s=await until(t=>t.mode==='garage'&&!t.busy,'confirmed refit')}
+  }
   await settle();await shot('garage'+y);await click('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'next fight');await settle();await shot('yard'+y);const from=turns;
   while(s.mode==='fight'&&turns-from<45)s=await go(click,turns-from<4?'yard'+y+'-'+(turns-from+1):'');
   if(s.mode==='fight')fail('Yard never ended');
@@ -69,7 +79,7 @@ const fail=m=>{throw Error(m)};
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
  await click('Menu');await until(s=>s.mode==='menu','menu');await click('Settings');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('Back');await until(s=>s.mode==='menu','back to the menu');await pick('New run');await until(s=>s.mode==='fresh','asks first');await pick('Start again');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
  await page.waitForTimeout(4000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
- await pick(s.choices[2]);await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
+ await pick(s.choices[2]);await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');await pick('Drive');await until(s=>s.mode==='compare','compare by switch');await pick('Keep fitted');await until(s=>s.mode==='garage','cancel by switch');await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
  // doing nothing but bracing should lose
  if(gpu){for(let n=0;n<45&&s.mode==='fight';n++)s=await go(pick,'',true);await settle();await shot('beaten');console.log('Only ever bracing: now',s.mode)}
  console.log('Moves used:',[...seen].join(', '));
