@@ -20,6 +20,8 @@ Select Weapon, Hull or Drive when you have a spare. Compare the fitted part with
 
 Health is your starting health. Damage is the most health you can take from rivals with one opening action. Move is the furthest you can end up from your starting space with one opening action. These figures are calculated before rivals and conveyors move, and can come from different actions. Advice about collecting a crate or holding a spot includes the rest of the turn.
 
+Generated yards are checked by the rules engine for a feasible winning loadout using owned equipment. If the normal draws cannot pass, verified reserve layouts preserve the objective and final Compactor reinforcement. This is a rules-level solvability check, not a guarantee that every action or every equipment choice will succeed.
+
 Details of the rules, equipment and objectives: [Design/yard-fight.md](Design/yard-fight.md).
 
 ## Switch controls and accessibility
