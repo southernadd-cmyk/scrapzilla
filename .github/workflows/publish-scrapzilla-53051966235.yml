@@ -1,0 +1,67 @@
+name: Publish verified Scrapzilla artifact 53051966235
+on:
+  push:
+    branches: [release/publisher-53051966235]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: fc8b894c848f5f3ccba1d07b8f86ff205b15eb27
+          fetch-depth: 0
+      - name: Confirm exact tested source and current release base
+        run: |
+          test "$(git rev-parse HEAD)" = "fc8b894c848f5f3ccba1d07b8f86ff205b15eb27"
+          test "$(git rev-parse HEAD^{tree})" = "a23c9f4dba71531461d7f8292e4f963428565ab0"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "fc8b894c848f5f3ccba1d07b8f86ff205b15eb27"
+          test "$(git rev-parse aae8907c211a4c627eb82e832c4db6042922a724^{tree})" = "a23c9f4dba71531461d7f8292e4f963428565ab0"
+      - name: Download and verify the exact green artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/53051966235 > "$RUNNER_TEMP/run.json"
+          jq -e '.head_sha=="aae8907c211a4c627eb82e832c4db6042922a724" and .status=="completed" and .conclusion=="success"' "$RUNNER_TEMP/run.json"
+          gh api repos/${{ github.repository }}/actions/artifacts/18366221353 > "$RUNNER_TEMP/artifact.json"
+          jq -e '.name=="scrapzilla-yard" and .expired==false and .workflow_run.id==53051966235 and .workflow_run.head_sha=="aae8907c211a4c627eb82e832c4db6042922a724"' "$RUNNER_TEMP/artifact.json"
+          gh api repos/${{ github.repository }}/actions/artifacts/18366221353/zip > "$RUNNER_TEMP/player.zip"
+          printf '%s  %s\n' 'f8ae50d1939b15516a3ab2b11cd60df00378995c5d87c0b07947771b7a3c6bb3' "$RUNNER_TEMP/player.zip" | sha256sum -c -
+      - name: Install the six verified build outputs and retain cache-busting
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, zipfile
+          prefix = 'Unity/build/WebGL/'
+          files = ['Build/WebGL.data','Build/WebGL.loader.js','Build/WebGL.framework.js','Build/WebGL.wasm','hub.js','index.html']
+          z = zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'player.zip')
+          assert z.testzip() is None
+          assert set(z.namelist()) == {prefix+f for f in files}
+          existing = pathlib.Path('index.html').read_text()
+          new = z.read(prefix+'index.html').decode('utf-8')
+          assert re.sub(r'\?v=[0-9a-f]+', '', existing).rstrip() == new.rstrip(), 'Unexpected published HTML differences'
+          for f in files:
+              payload = z.read(prefix+f)
+              if f=='index.html':
+                  text=payload.decode()
+                  for resource in files[:-1]:
+                      text=text.replace(resource, resource+'?v=aae8907')
+                  payload=text.encode()
+              pathlib.Path(f).write_bytes(payload)
+              print(f, len(payload), hashlib.sha256(payload).hexdigest())
+          PY
+          git add Build/WebGL.data Build/WebGL.loader.js Build/WebGL.framework.js Build/WebGL.wasm hub.js index.html
+          git diff --cached --stat
+          test "$(git diff --cached --name-only | LC_ALL=C sort | tr '\n' ' ')" = "$(git diff --cached --name-only | grep -Ex 'Build/WebGL.(data|loader.js|framework.js|wasm)|hub.js|index.html' | LC_ALL=C sort | tr '\n' ' ')"
+          git diff --cached --check
+      - name: Push a release-only branch for review, never main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publish tested Scrapzilla switch accessibility player (run 53051966235)'
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "fc8b894c848f5f3ccba1d07b8f86ff205b15eb27"
+          test -z "$(git ls-remote --heads origin refs/heads/release/scrapzilla-yard-53051966235)"
+          git push origin HEAD:refs/heads/release/scrapzilla-yard-53051966235
