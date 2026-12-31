@@ -191,7 +191,7 @@ public partial class Yard
         }
         for(int i=0;i<tags.Count;i++)
         {
-            var r=tags[i];bool hot=i==cursor;string word=i<options.Count?Verb(options[i]).ToUpper():"MENU";
+            var r=tags[i];bool hot=i==cursor;string word=i<options.Count?ChoiceLabel(options[i]).ToUpper():"MENU";
             if(hot)
             {
                 float s=1+2*Ease(lit);
@@ -199,7 +199,13 @@ public partial class Yard
                 Plate(r.x-s,r.y-s,r.width+s*2,r.height+s*2,Hot,Color.Lerp(Hot,Color.white,.7f));
             }
             else Plate(r.x,r.y,r.width,r.height,Fade(Ink,.86f),Fade(Phosphor,.7f));
-            Line(r.x+6,r.y+8,r.width-12,word,22,hot?Ink:Color.white,0,true,!hot);
+            if(i<options.Count&&options[i].d!=0)
+            {
+                int space=word.LastIndexOf(' ');
+                Line(r.x+6,r.y-1,r.width-12,word.Substring(0,space),22,hot?Ink:Color.white,0,true,!hot);
+                Line(r.x+6,r.y+21,r.width-12,word.Substring(space+1),17,hot?Ink:Color.white,0,true,!hot);
+            }
+            else Line(r.x+6,r.y+8,r.width-12,word,22,hot?Ink:Color.white,0,true,!hot);
         }
     }
     RenderTexture onBlack, onWhite;
@@ -256,17 +262,8 @@ public partial class Yard
             Commands(w,h);
         }
     }
-    string DealProgress()
-    {
-        switch(run.yard.deal)
-        {
-            case "clean":return st.lost+" of 2 taken";
-            case "fast":return "turn "+st.turn+" of "+Brawl.Limit(run.yard);
-            case "scrap":return st.fell+" of 2";
-        }
-        return st.mates+" of 2";
-    }
-    string Deal(Brawl.Yard y)=>y.deal=="fast"?"Finish within "+Brawl.Limit(y)+" turns":Brawl.Deals[y.deal];
+    string DealProgress()=>YardWords.DealProgress(st,run.yard);
+    string Deal(Brawl.Yard y)=>YardWords.Deal(y);
     void FightPanels(float w,float h)
     {
         Line(28,8,420,"YARD "+run.n+" OF "+Brawl.Yards+"  /  "+Brawl.Crews[run.yard.crew].name.ToUpper(),26,Color.white);

@@ -94,15 +94,16 @@ public partial class Yard : MonoBehaviour
         {"throw","Throw"},{"push","Push"},{"swap","Swap"},{"leap","Leap"},{"hook","Hook"},{"pull","Pull"},{"spear","Spear"},
         {"grille","Brace"},{"boiler","Blast"},{"cage","Brace"},{"washer","Spin both"},{"telly","Dazzle"},{"fridge","Freeze"},{"toaster","Repair"},{"battery","Charge"},{"vacuum","Suck in"}};
     string Verb(Brawl.Option o)=>o.d!=0||o.act=="over"?Acts[o.act]:Resting?"Brace":Acts[Brawl.Parts[run.kit[1]].id];
+    string ChoiceLabel(Brawl.Option o)=>YardWords.ChoiceLabel(Verb(o),o.d);
     bool Resting=>st.body>1&&(Brawl.Parts[run.kit[1]].id=="cage"||Brawl.Parts[run.kit[1]].id=="telly");
     // A temporary comparison, never written to the run or applied to the model until Fit.
     int comparing=-1, alternative;
     int[] spares;
     Brawl.Preview currentPart, sparePart;
     string[] CompareChoices()=>spares.Length>1?new[]{"Keep fitted","Fit part","Next part","Read again"}:new[]{"Keep fitted","Fit part","Read again"};
-    string Effect(int p)=>Brawl.Parts[p].does+(Mk(p)>1?". Mk 2: "+Brawl.Parts[p].two:"");
-    string ReadPart(Brawl.Preview p)=>Title(p.part)+". "+Effect(p.part)+". "+p.Stats;
-    string ComparisonSpeech()=>Aim(run.yard)+". Best damage and movement on turn one can be different moves. Fitted: "+ReadPart(currentPart)+". Alternative: "+ReadPart(sparePart)+". "+note;
+    string Effect(int p)=>YardWords.Sentences(Brawl.Parts[p].does,Mk(p)>1?"Mk 2: "+Brawl.Parts[p].two:"");
+    string ReadPart(Brawl.Preview p)=>YardWords.Sentences(Title(p.part),Effect(p.part),p.Stats);
+    string ComparisonSpeech()=>YardWords.Sentences(Aim(run.yard),"Best damage and movement on turn one can be different moves","Fitted: "+ReadPart(currentPart),"Alternative: "+ReadPart(sparePart),note);
     void ComparePart()
     {
         sparePart=Brawl.PreviewPart(run.yard,run.kit,run.bag,run.mom,spares[alternative]);
@@ -130,7 +131,7 @@ public partial class Yard : MonoBehaviour
         if(pick=="Fit part")
         {
             run.kit[slot]=sparePart.part;
-            note=Title(sparePart.part)+" fitted. "+Effect(sparePart.part)+".";
+            note=YardWords.Sentences(Title(sparePart.part)+" fitted",Effect(sparePart.part));
             Refit();Save();StartCoroutine(Fit(slot));
         }
         else {note=Title(run.kit[slot])+" still fitted.";Rewind();}
@@ -148,7 +149,7 @@ public partial class Yard : MonoBehaviour
             case Stage.Salvage:return run.salvage.Select(p=>Brawl.Parts[p].name).Append("Menu").ToArray();
             case Stage.Lost:return new[]{"Try again","Other roads","New run","Menu"};
             case Stage.Champion:return new[]{"New run","Menu"};
-            case Stage.Fight:return options.Select(o=>Verb(o)+(o.d<0?" left":o.d>0?" right":"")).Append("Menu").ToArray();
+            case Stage.Fight:return options.Select(ChoiceLabel).Append("Menu").ToArray();
         }
         return new[]{"Driving"};
     }
@@ -232,7 +233,7 @@ public partial class Yard : MonoBehaviour
         Destroy(junk[target].gameObject);junk[target]=null;shade.Refresh();target=-1;
         run.bag.Add(part);run.kit[Brawl.Parts[part].slot]=part;
         stage=Stage.Garage;turn=0;
-        note=Brawl.Parts[part].name+" fitted. "+Brawl.Parts[part].does+".";
+        note=YardWords.Sentences(Brawl.Parts[part].name+" fitted",Brawl.Parts[part].does);
         Refit();Save();
         StartCoroutine(Fit(Brawl.Parts[part].slot));
     }
@@ -261,9 +262,9 @@ public partial class Yard : MonoBehaviour
         var found=st.got.Distinct().Take(4).ToList();bool choose=found.Count>2&&run.n<Brawl.Yards;
         string gained=found.Count==0?"No parts won":choose?"Keep 2 of these parts":"Won "+string.Join(", ",found.Select(p=>Brawl.Parts[p].name));
         if(!choose)run.bag.AddRange(found);
-        if(Brawl.Met(st,run.yard)){int extra=Dice(Brawl.Parts.Length);run.bag.Add(extra);gained+=". Contract bonus: "+Brawl.Parts[extra].name;}
-        note=gained+".";
-        if(run.n>=Brawl.Yards){stage=Stage.Champion;note="Five yards cleared. The breaker's yard is yours!";}
+        if(Brawl.Met(st,run.yard)){int extra=Dice(Brawl.Parts.Length);run.bag.Add(extra);gained=YardWords.Sentences(gained,"Bonus part won: "+Brawl.Parts[extra].name);}
+        note=YardWords.Sentences(gained);
+        if(run.n>=Brawl.Yards){stage=Stage.Champion;note=YardWords.Sentences("Five yards cleared. The breaker's yard is yours!",note);}
         else
         {
             run.n++;

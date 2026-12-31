@@ -90,21 +90,16 @@ public partial class Yard
             fight=st??new Brawl.State(),options=fighting?options.ToArray():new Brawl.Option[0],last=last??new Brawl.Option(),over=st==null?"":Brawl.Over(st),turns=st?.turn??0}));
 #endif
     }
-    string Situation()
-    {
-        var list=st.foes.Where(f=>f.k!="D").OrderBy(f=>Mathf.Abs(f.x-st.x)).Select(f=>Name(f.k)+" "+Mathf.Abs(f.x-st.x)+(f.x<st.x?" left":" right")+(f.aim>=0?" about to strike":""));
-        return "Your health "+st.hp+". "+(st.fuel<=4?st.fuel>0?"Fuel for "+st.fuel+" turns. ":"Out of fuel. ":"")+(st.goal=="hold"?"Held "+st.held+" of "+Brawl.Hold+", marked space "+(st.x==st.spot?"is yours":Mathf.Abs(st.x-st.spot)+(st.spot<st.x?" left":" right"))+". ":st.goal=="heist"?st.crates.Count+" crates left: "+string.Join(", ",st.crates.Select(c=>c==st.x?"here":Mathf.Abs(c-st.x)+(c<st.x?" left":" right")))+". ":"")+(st.mom>0?"Momentum "+st.mom+" of "+Brawl.Full+". ":"")+string.Join(". ",list)+". ";
-    }
     void SpeakChoice()
     {
 #if UNITY_WEBGL && !UNITY_EDITOR
         // The resting stop tells you how things stand; each choice then says what it does.
         string label=cursor<0?"~":Choices()[cursor];
         if(spoken==label)return;
-        string intro=spoken==""?(settings?MenuNote():note+(stage==Stage.Fight?". "+Situation():""))+". ":"";
-        if(comparing>=0&&spoken=="")intro=ComparisonSpeech()+" ";
-        if(page==Page.Help&&spoken=="")foreach(var g in Guide)intro+=g[0]+": "+g[1]+". ";
-        string line=intro+(cursor<0?"":label+". "+string.Join(". ",Detail(cursor)));
+        string intro=spoken==""?(settings?MenuNote():stage==Stage.Fight?YardWords.Sentences(note,YardWords.Situation(st,run.yard,run.kit)):note):"";
+        if(comparing>=0&&spoken=="")intro=ComparisonSpeech();
+        if(page==Page.Help&&spoken=="")intro=YardWords.Sentences(new[]{intro}.Concat(Guide.Select(g=>g[0]+": "+g[1])).ToArray());
+        string line=cursor<0?YardWords.Sentences(intro):YardWords.Sentences(new[]{intro,label}.Concat(Detail(cursor)).ToArray());
         if(line!="")SayMove(line);
         spoken=label;
 #endif

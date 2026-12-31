@@ -3,11 +3,11 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const H=createRequire(import.meta.url)('../Unity/Assets/WebGLTemplates/Yard/hub.js');
 const A='a'.repeat(32),B='b'.repeat(32),here='https://x';
 function world({search='',path='/switch/',embedded=true,data=new Map(),synth}={}){
- const on={},sent=[],doc={referrer:embedded?here+path:'',hidden:false,getElementById:()=>null,addEventListener:(t,f)=>on['doc '+t]=f};
+ const on={},sent=[],live={textContent:''},doc={referrer:embedded?here+path:'',hidden:false,getElementById:id=>id==='live'?live:null,addEventListener:(t,f)=>on['doc '+t]=f};
  const win={now:1000,location:{search,origin:here},document:doc,localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},performance:{now:()=>win.now},addEventListener:(t,f)=>on[t]=f,setTimeout:(f,ms)=>{win.due=[f,ms];return 1},clearTimeout:()=>{win.due=null},speechSynthesis:synth,SpeechSynthesisUtterance:function(t){this.text=t}};
  win.parent=embedded?{location:{origin:here,pathname:path},postMessage:(m,o)=>sent.push([m,o])}:win;
  const hub=H.create(win),key=(t,code,x={})=>on[t]({code,preventDefault(){},...x});
- return{win,hub,sent,data,on,tell:(type,settings,x={})=>on.message({source:win.parent,origin:here,data:{type,settings},...x}),tap(code,ms=60){key('keydown',code);win.now+=ms;key('keyup',code)},key}}
+ return{win,hub,sent,data,on,live,tell:(type,settings,x={})=>on.message({source:win.parent,origin:here,data:{type,settings},...x}),tap(code,ms=60){key('keydown',code);win.now+=ms;key('keyup',code)},key}}
 test('each player has their own save, and a bad launch saves nothing',()=>{
  const data=new Map(),open=(search,o={})=>world({search,data,...o}).hub,a=open('?hubProfile='+A),b=open('?hubProfile='+B),alone=open('',{embedded:false});
  a.save('run','one');alone.save('run','mine');assert.equal(a.load('run'),'one');assert.equal(b.load('run'),'');assert.equal(alone.load('run'),'mine');
@@ -38,4 +38,10 @@ test('the manifest fits the hub',()=>{
  const m=JSON.parse(fs.readFileSync(new URL('../hub.config.json',import.meta.url)));assert.equal(m.schemaVersion,1);assert.equal(m.id,H.ID);assert.equal(m.profileSaves,1);assert.equal(m.hubs.benny,false);assert.equal(typeof m.hubs.switch,'boolean');
  assert.ok(m.title.length<=80&&m.description.length<=200);assert.ok(fs.existsSync(new URL('../'+m.image,import.meta.url)))});
 test('nothing the player reads names a key',()=>{
- for(const f of['Yard','Duel','Dash','Lane','Switches']){const src=fs.readFileSync(new URL(`../Unity/Assets/${f}.cs`,import.meta.url),'utf8');for(const m of src.matchAll(/"((?:[^"\\]|\\.)*)"/g))assert.ok(!/\bENTER\b|\bSPACE\b|\bEnter\b|\bSpace\b/.test(m[1])||m[1].startsWith('Setup: '),f+': '+m[1])}});
+ for(const f of['Yard','Duel','Dash','Lane','Switches','YardWords']){const src=fs.readFileSync(new URL(`../Unity/Assets/${f}.cs`,import.meta.url),'utf8');for(const m of src.matchAll(/"((?:[^"\\]|\\.)*)"/g))assert.ok(!/\bENTER\b|\bSPACE\b|\bEnter\b|\bSpace\b/.test(m[1])||m[1].startsWith('Setup: '),f+': '+m[1])}});
+
+test('speech-off still exposes announcement text and adjacent different switches stay queued',()=>{
+ const w=world();w.tell(H.SCAN,{autoScan:false});w.tell(H.VOICE,{ttsEnabled:false});
+ const msg='Your health 4 of 4. Fuel for 13 turns. Momentum 0 of 5.';w.hub.say(msg);assert.equal(w.live.textContent,msg);assert.equal(w.hub.talking(),false);
+ w.tap('Space',0);w.tap('Enter',0);assert.equal(w.hub.press(),1);assert.equal(w.hub.press(),2);assert.equal(w.hub.press(),0);
+});
