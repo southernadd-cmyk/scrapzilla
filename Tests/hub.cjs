@@ -34,6 +34,9 @@ const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(u.pa
   await page.waitForTimeout(3000);if((await state()).cursor!==-1)fail('The highlight moved by itself');
   await tap('Space');await shot('wreck');await pick(s.choices[0]);await until(s=>s.mode==='garage'&&!s.busy,'garage');await tap('Space');await shot('garage');await pick('Start yard');
   s=await until(s=>s.mode==='fight'&&!s.busy,'fight');await tap('Space');await shot('fight');
+  const summary=await game().evaluate(()=>window.said.findLast(t=>t.includes('Your health')));
+  if(!summary||!summary.includes('Fuel for ')||!summary.includes('Momentum ')||!summary.includes('Bonus part: ')||!/more (?:rivals coming|coming:)/i.test(summary)||/\.\.|^\. |\. \./.test(summary))fail('Incomplete fight speech '+summary);
+  if(s.fight.press>=0&&!summary.includes('Crusher '))fail('Crusher not announced '+summary);
   if(s.choices.at(-1)!=='Menu'||s.choices.length!==s.options.length+1)fail('No menu in a fight '+s.choices);
   await pick('Menu');s=await until(s=>s.mode==='menu','menu');await tap('Space');await shot('menu');if(s.choices.at(-1)!=='Exit to hub')fail('No way back to the hub '+s.choices);
   await pick('How to play');await until(s=>s.mode==='help','help');await shot('help');await pick('Back');await until(s=>s.mode==='menu','menu again');

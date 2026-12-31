@@ -101,4 +101,38 @@ foreach(var inventory in new[]{Brawl.Start,new[]{3,3,9,26},new[]{0,16,18}})
 Console.WriteLine($"{fair} yards proved winnable, {all/fair:0} ms each, slowest {slow:0} ms.");
 Console.WriteLine(yards+" yards and "+turns+" turns match the design, event by event.");
 
+// Read-only narration is exercised with the actual rules state, including
+// zero Momentum, full fuel, crusher countdown, contract status and reinforcements.
+{
+    void Has(string actual,string expected){if(!actual.Contains(expected))throw new Exception("Missing '"+expected+"' in "+actual);}
+    void Clean(string s){if(s.StartsWith(".")||s.Contains("..")||s.Contains(". .")||s.EndsWith(" "))throw new Exception("Bad speech: "+s);}
+    var kit=Brawl.Start;
+    var yard=new Brawl.Yard{n=1,deal="scrap",press=3,kinds={"B"},at={2},loot={0},next={"R","S"}};
+    var s=Brawl.Begin(yard,kit,new[]{1,1,1});
+    var unchanged=Text(s);
+    string first=YardWords.Situation(s,yard,kit);Clean(first);
+    if(Text(s)!=unchanged)throw new Exception("Narration changed the rules state");
+    Has(first,"Your health 4 of 4");Has(first,"Fuel for "+s.fuel+" turns");Has(first,"Momentum 0 of 5");
+    Has(first,"Crusher 1 left: slams in 4 turns");Has(first,"2 more coming: Ripper, Shield");
+    Has(first,"Bonus part: Lose 2 rivals to the yard, 0 of 2. Condition not met");Has(first,"Bruiser 2 left");
+    Has(first,"All parts ready");
+    s.fuel=1;s.slam=1;s.mom=5;s.fell=2;s.next.Clear();s.arm=3;s.charge=2;
+    string later=YardWords.Situation(s,yard,kit);Clean(later);
+    Has(later,"Fuel for 1 turn.");Has(later,"Crusher 1 left: slams this turn");Has(later,"Momentum 5 of 5, Overdrive ready");
+    Has(later,"No more rivals coming");Has(later,"2 of 2. Condition met if you clear the yard");
+    Has(later,"ready in 2");Has(later,"Next hit +2");
+    s.fuel=0;s.goal="hold";s.spot=s.x;s.held=3;s.press=-1;s.foes.Clear();
+    string held=YardWords.Situation(s,yard,kit);Clean(held);
+    Has(held,"Out of fuel: lose 1 health a turn");Has(held,"Held 3 of 5, marked space is yours");
+    if(held.Contains("Crusher"))throw new Exception("Announced nonexistent crusher");
+    yard.deal="clean";s.lost=3;Has(YardWords.Situation(s,yard,kit),"3 of 2 taken. Condition not met");
+    yard.deal="fast";Has(YardWords.Situation(s,yard,kit),"Finish within "+Brawl.Limit(yard)+" turns");
+    yard.deal="traitor";s.mates=1;Has(YardWords.Situation(s,yard,kit),"Make rivals wreck 2 of their own, 1 of 2");
+    s.goal="heist";s.crates.Add(6);Has(YardWords.Situation(s,yard,kit),"1 crate left: 2 right");
+    if(YardWords.Sentences("",". ", "Wreck every rival.", "Magnet fitted.", "Drags any far rival 2 spaces closer.")!="Wreck every rival. Magnet fitted. Drags any far rival 2 spaces closer.")throw new Exception("Sentence joining");
+    if(YardWords.Sentences("Five yards cleared!", "Bonus part won: Magnet.", "")!="Five yards cleared! Bonus part won: Magnet.")throw new Exception("Sentence punctuation");
+    if(YardWords.ChoiceLabel("Drive",-1)!="Drive left"||YardWords.ChoiceLabel("Pull",1)!="Pull right"||YardWords.ChoiceLabel("Brace",0)!="Brace")throw new Exception("Directional label");
+    Console.WriteLine("PASS HUD and announcement wording for actual yard state.");
+}
+
 class Turn { public string[][] parts,kinds,crews; public int[] kit,mk; public int[][] cells; public Brawl.State s,w; public Brawl.Option[] opts; public Brawl.Option o; public string[] log; public string over; public bool met; public Brawl.Yard y,deal,fair; public int[] bag; public int mom; public long seed; public int n,crew; }
