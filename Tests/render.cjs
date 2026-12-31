@@ -79,7 +79,12 @@ const fail=m=>{throw Error(m)};
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
  await click('Menu');await until(s=>s.mode==='menu','menu');await click('Settings');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('Back');await until(s=>s.mode==='menu','back to the menu');await pick('New run');await until(s=>s.mode==='fresh','asks first');await pick('Start again');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
  await page.waitForTimeout(4000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
- await pick(s.choices[2]);await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');await pick('Drive');await until(s=>s.mode==='compare','compare by switch');await pick('Keep fitted');await until(s=>s.mode==='garage','cancel by switch');await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
+ await pick(s.choices[2]);const fitted=await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');
+ await pick('Drive');await until(s=>s.mode==='compare','compare by switch');
+ await pick('Read again');await until(s=>s.mode==='compare'&&s.cursor===-1,'read comparison again');
+ await pick('Keep fitted');const cancelled=await until(s=>s.mode==='garage','cancel by switch');
+ if(JSON.stringify(fitted.kit)!==JSON.stringify(cancelled.kit)||JSON.stringify(fitted.yard)!==JSON.stringify(cancelled.yard))fail('Review changed the kit or yard');
+ await pick('Start yard');s=await until(s=>s.mode==='fight'&&!s.busy,'fight by switch');s=await go(pick);
  // doing nothing but bracing should lose
  if(gpu){for(let n=0;n<45&&s.mode==='fight';n++)s=await go(pick,'',true);await settle();await shot('beaten');console.log('Only ever bracing: now',s.mode)}
  console.log('Moves used:',[...seen].join(', '));
