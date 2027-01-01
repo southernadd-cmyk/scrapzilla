@@ -1,0 +1,67 @@
+name: Publish verified Scrapzilla artifact 53091972976
+on:
+  push:
+    branches: [release/publisher-53091972976]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e909fb15c5941f52e85ac8c7a972c1876dd10380
+          fetch-depth: 0
+      - name: Confirm exact tested source and current release base
+        run: |
+          test "$(git rev-parse HEAD)" = "e909fb15c5941f52e85ac8c7a972c1876dd10380"
+          test "$(git rev-parse HEAD^{tree})" = "9b7fa744e454276dca8d521b4edfbf9d50444693"
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "e909fb15c5941f52e85ac8c7a972c1876dd10380"
+          test "$(git rev-parse 62f19e856cc902cc1e729791054c6e92a0145951^{tree})" = "9b7fa744e454276dca8d521b4edfbf9d50444693"
+      - name: Download and verify the exact green artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api repos/${{ github.repository }}/actions/runs/53091972976 > "$RUNNER_TEMP/run.json"
+          jq -e '.head_sha=="62f19e856cc902cc1e729791054c6e92a0145951" and .status=="completed" and .conclusion=="success"' "$RUNNER_TEMP/run.json"
+          gh api repos/${{ github.repository }}/actions/artifacts/18382577706 > "$RUNNER_TEMP/artifact.json"
+          jq -e '.name=="scrapzilla-yard" and .expired==false and .workflow_run.id==53091972976 and .workflow_run.head_sha=="62f19e856cc902cc1e729791054c6e92a0145951"' "$RUNNER_TEMP/artifact.json"
+          gh api repos/${{ github.repository }}/actions/artifacts/18382577706/zip > "$RUNNER_TEMP/player.zip"
+          printf '%s  %s\n' '1cd26aa2abb6e5e7ad3d49c14bb9f033533a94cda9984633d18756c107e54dd5' "$RUNNER_TEMP/player.zip" | sha256sum -c -
+      - name: Install the six verified build outputs and retain cache-busting
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, re, zipfile
+          prefix = 'Unity/build/WebGL/'
+          files = ['Build/WebGL.data','Build/WebGL.loader.js','Build/WebGL.framework.js','Build/WebGL.wasm','hub.js','index.html']
+          z = zipfile.ZipFile(pathlib.Path(os.environ['RUNNER_TEMP'])/'player.zip')
+          assert z.testzip() is None
+          assert set(z.namelist()) == {prefix+f for f in files}
+          existing = pathlib.Path('index.html').read_text()
+          new = z.read(prefix+'index.html').decode('utf-8')
+          assert re.sub(r'\?v=[0-9a-f]+', '', existing).rstrip() == new.rstrip(), 'Unexpected published HTML differences'
+          for f in files:
+              payload = z.read(prefix+f)
+              if f=='index.html':
+                  text=payload.decode()
+                  for resource in files[:-1]:
+                      text=text.replace(resource, resource+'?v=62f19e8')
+                  payload=text.encode()
+              pathlib.Path(f).write_bytes(payload)
+              print(f, len(payload), hashlib.sha256(payload).hexdigest())
+          PY
+          git add Build/WebGL.data Build/WebGL.loader.js Build/WebGL.framework.js Build/WebGL.wasm hub.js index.html
+          git diff --cached --stat
+          test "$(git diff --cached --name-only | LC_ALL=C sort | tr '\n' ' ')" = "$(git diff --cached --name-only | grep -Ex 'Build/WebGL.(data|loader.js|framework.js|wasm)|hub.js|index.html' | LC_ALL=C sort | tr '\n' ' ')"
+          git diff --cached --check
+      - name: Push a release-only branch for review, never main
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Publish tested Scrapzilla parts collection player (run 53091972976)'
+          git fetch origin main
+          test "$(git rev-parse origin/main)" = "e909fb15c5941f52e85ac8c7a972c1876dd10380"
+          test -z "$(git ls-remote --heads origin refs/heads/release/scrapzilla-yard-53091972976)"
+          git push origin HEAD:refs/heads/release/scrapzilla-yard-53091972976
