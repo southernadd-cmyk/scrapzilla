@@ -16,6 +16,22 @@ public partial class Yard : MonoBehaviour
         public List<Brawl.Yard> roads=new List<Brawl.Yard>();
     }
     Run run;
+    PartBook book=new PartBook();
+    int collectionSlot=-1, collectionPage;
+    void LoadCollection()
+    {
+        string saved=HubLoad("collection");
+        if(!string.IsNullOrEmpty(saved))try{book=JsonUtility.FromJson<PartBook>(saved)??new PartBook();}catch(System.ArgumentException){book=new PartBook();}
+        book.Normalise();
+    }
+    void RememberParts()
+    {
+        if(book.Remember(run.bag))HubSave("collection",JsonUtility.ToJson(book));
+    }
+    int[] CollectionParts()=>book.Parts(collectionSlot).Skip(collectionPage*3).Take(3).ToArray();
+    string CollectionLine(int p)=>Brawl.Parts[p].name+": "+book.Mark(p)+(run.bag.Contains(p)?(Mk(p)>1?", Mk 2 owned now":", owned now"):"");
+    string CollectionSpeech()=>collectionSlot<0?book.Summary()+" Across runs. Equipment starts fresh each run.":
+        YardWords.Sentences(Slots[collectionSlot]+" collection, page "+(collectionPage+1)+" of 3",string.Join(". ",CollectionParts().Select(CollectionLine)));
     Stage stage;
     Transform eye, hero;
     readonly Transform[] junk=new Transform[30];
@@ -39,6 +55,7 @@ public partial class Yard : MonoBehaviour
         LoadParts();
         BuildLane();
         // Each hub player has a run of their own. Only the game opened by itself looks for its older save.
+        LoadCollection();
         string kept=HubLoad("run");
         if(string.IsNullOrEmpty(kept)&&own.mode=="alone")kept=PlayerPrefs.GetString(Key,"");
         if(!string.IsNullOrEmpty(kept))try{run=JsonUtility.FromJson<Run>(kept);}catch(System.ArgumentException){run=null;}
@@ -50,12 +67,14 @@ public partial class Yard : MonoBehaviour
             if(run.roads.Count>0&&run.roads[0].key.Count==0)Roads();
             stage=(Stage)run.stage;note=stage==Stage.Garage?"Welcome back. Fit your gear for yard "+run.n+".":"Welcome back.";
         }
+        RememberParts();
         Refit();
         Follow();
         shade.Refresh();
     }
     void Save()
     {
+        RememberParts();
         run.stage=(int)stage;
         HubSave("run",JsonUtility.ToJson(run));
     }
@@ -162,6 +181,7 @@ public partial class Yard : MonoBehaviour
     // What the highlighted choice means, in one or two short lines.
     string[] Detail(int n)
     {
+        if(page==Page.Collection&&collectionSlot<0&&n<3)return new[]{book.Category(n)};
         if(settings||stage==Stage.Drive)return new[]{""};
         if(comparing>=0)
         {

@@ -123,7 +123,7 @@ public partial class Yard
         {
             Place(count,w,h);
             Panels(w,h);
-            if(stage==Stage.Fight&&page!=Page.Help)Overlay(w,h);
+            if(stage==Stage.Fight&&page!=Page.Help&&page!=Page.Collection)Overlay(w,h);
             Popups(w,h);
         }
         if(smashing||resolving||stage==Stage.Drive)return;
@@ -217,7 +217,7 @@ public partial class Yard
         if(!listening){listening=true;Font.textureRebuilt+=_=>fontMoved=true;}
         var k=new System.HashCode();
         k.Add((int)stage);k.Add(resolving);k.Add((int)page);k.Add(parked);k.Add(paused);k.Add(ownVersion);k.Add(smashing);k.Add(scan);k.Add(cursor);k.Add(stage==Stage.Fight?1:lit);k.Add(note);
-        k.Add(comparing);k.Add(alternative);k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
+        k.Add(collectionSlot);k.Add(collectionPage);k.Add(book.Found);k.Add(book.Upgraded);k.Add(comparing);k.Add(alternative);k.Add(run.bag.Count);k.Add(run.picks);k.Add(run.mom);k.Add(run.wins);k.Add(run.n);k.Add(st?.turn??0);foreach(int p in run.kit)k.Add(p);k.Add(run.yard.GetHashCode());
         foreach(var c in Choices())k.Add(c);
         int now=k.ToHashCode();
         if(!onBlack||onBlack.width!=Screen.width||onBlack.height!=Screen.height||!onBlack.IsCreated())
@@ -254,11 +254,12 @@ public partial class Yard
         {
             Line(28,10,300,"SCRAPZILLA",44,Color.white);
             Line(30,52,300,stage==Stage.Champion?"CHAMPION OF THE YARD":"YARD "+run.n+" OF "+Brawl.Yards,16,Amber,-1,false);
-            Line(w-440,14,412,run.bag.Count+" PARTS     "+run.wins+(run.wins==1?" YARD CLEARED":" YARDS CLEARED"),20,Ice,1,false);
+            Line(w-440,14,412,run.bag.Distinct().Count()+" OF 27 PARTS     "+run.wins+(run.wins==1?" YARD CLEARED":" YARDS CLEARED"),20,Ice,1,false);
         }
         if(settings||stage!=Stage.Fight)
         {
-            if(page==Page.Help||(stage<=Stage.Road||stage==Stage.Salvage)&&!settings)Card(w,h);
+            if(page==Page.Collection)CollectionCard(w,h);
+            else if(page==Page.Help||(stage<=Stage.Road||stage==Stage.Salvage)&&!settings)Card(w,h);
             Commands(w,h);
         }
     }
@@ -312,6 +313,39 @@ public partial class Yard
             Line(l,y+52,span,p.Stats,20,Amber);
             Line(l,y+78,span,Brawl.Parts[p.part].does,18,Ice,-1,false);
             if(Mk(p.part)>1)Line(l,y+100,span,"Mk 2: "+Brawl.Parts[p.part].two,17,Phosphor,-1,false);
+        }
+    }
+
+    void CollectionCard(float w,float h)
+    {
+        float pw=Mathf.Min(w-64,760),ph=Mathf.Min(340,h-238),x=(w-pw)/2,y=68;
+        Plate(x,y,pw,ph,Fade(Ink,.97f),Phosphor);
+        Line(x+22,y+8,pw-44,collectionSlot<0?"PARTS COLLECTION":Slots[collectionSlot].ToUpper()+" COLLECTION",32,Amber);
+        Line(x+22,y+48,pw-44,collectionSlot<0?book.Summary():book.Category(collectionSlot),22,Color.white);
+        float row=(ph-104)/3;
+        if(collectionSlot<0)
+        {
+            for(int i=0;i<3;i++)
+            {
+                float at=y+80+i*row;
+                Block(x+18,at,pw-36,1,Fade(Phosphor,.45f));
+                Line(x+22,at+3,pw*.35f,Slots[i],24,Color.white);
+                Line(x+pw*.37f,at+3,pw*.58f,book.Category(i),22,Phosphor,1,false);
+            }
+            Line(x+22,y+ph-27,pw-44,"Across runs. Your equipment starts fresh each run.",16,Ice,-1,false);
+        }
+        else
+        {
+            var parts=CollectionParts();
+            for(int i=0;i<parts.Length;i++)
+            {
+                int p=parts[i];float at=y+80+i*row;
+                Block(x+18,at,pw-36,1,Fade(Phosphor,.45f));
+                Line(x+22,at+3,pw*.60f,Brawl.Parts[p].name,24,Color.white);
+                Line(x+pw*.62f,at+3,pw*.34f,book.Mark(p),20,book.best[p]>0?Phosphor:Ice,1,false);
+                if(run.bag.Contains(p))Line(x+22,at+30,pw-44,Mk(p)>1?"Mk 2 owned in this run":"Owned in this run",16,Ice,-1,false);
+            }
+            Line(x+22,y+ph-27,pw-44,"Page "+(collectionPage+1)+" of 3 · Record only; no parts granted",16,Ice,-1,false);
         }
     }
 

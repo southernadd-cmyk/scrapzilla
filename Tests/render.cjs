@@ -78,6 +78,7 @@ const fail=m=>{throw Error(m)};
  // two switches: Space moves, Enter selects, nothing advances by itself. The run is still there after a reload.
  const kept=await state();await open();s=await state();if(kept.mode!=='fight'&&JSON.stringify(s.bag)!==JSON.stringify(kept.bag))fail('The run was not saved');
  await click('Menu');await until(s=>s.mode==='menu','menu');await click('Settings');await until(s=>s.mode==='settings','settings');await click('Use 2 switches');await until(s=>!s.scan,'two switch');await pick('Back');await until(s=>s.mode==='menu','back to the menu');await pick('New run');await until(s=>s.mode==='fresh','asks first');await pick('Start again');s=await until(s=>s.mode==='wreck'&&!s.busy,'new run');
+ if(s.collection.filter(x=>x>0).length<4||s.bag.length!==3)fail('New run lost the collection or restored old equipment');
  await page.waitForTimeout(4000);if((await state()).cursor!==s.cursor)fail('Cursor moved without a switch');
  await pick(s.choices[2]);const fitted=await until(s=>s.mode==='garage'&&!s.busy,'garage by switch');
  await pick('Drive');await until(s=>s.mode==='compare','compare by switch');

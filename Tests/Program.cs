@@ -135,4 +135,19 @@ Console.WriteLine(yards+" yards and "+turns+" turns match the design, event by e
     Console.WriteLine("PASS HUD and announcement wording for actual yard state.");
 }
 
+// Records only accepted inventory; duplicates from separate runs never make Mk 2.
+{
+    var book=new PartBook();var kit=Brawl.Start.ToList();
+    if(!book.Remember(kit)||book.Found!=3||book.Upgraded!=0||book.Remember(kit))throw new Exception("Starting collection");
+    int part=Enumerable.Range(0,Brawl.Parts.Length).First(p=>!kit.Contains(p));
+    var bag=kit.Append(part).ToList();
+    if(!book.Remember(bag)||book.Found!=4||book.Remember(bag)||book.Upgraded!=0)throw new Exception("Duplicate across runs");
+    bag.Add(part);if(!book.Remember(bag)||book.Upgraded!=1||book.Mark(part)!="Mk 2 achieved")throw new Exception("Mk 2 in one run");
+    var copy=JsonSerializer.Deserialize<PartBook>(Text(book),read);copy.Normalise();
+    if(copy.Remember(kit)||copy.Found!=4||copy.Upgraded!=1||kit.Count!=3)throw new Exception("Collection persists without granting gear");
+    if(new PartBook().Found!=0||copy.Parts(0).Length!=9||copy.Parts(1).Length!=9||copy.Parts(2).Length!=9)throw new Exception("Collection categories");
+    copy.best=new[]{-1,3};copy.Normalise();if(copy.best.Length!=27||copy.best[0]!=0||copy.best[1]!=2)throw new Exception("Malformed collection");
+    Console.WriteLine("PASS collection bookkeeping across runs and Mk 2 thresholds.");
+}
+
 class Turn { public string[][] parts,kinds,crews; public int[] kit,mk; public int[][] cells; public Brawl.State s,w; public Brawl.Option[] opts; public Brawl.Option o; public string[] log; public string over; public bool met; public Brawl.Yard y,deal,fair; public int[] bag; public int mom; public long seed; public int n,crew; }

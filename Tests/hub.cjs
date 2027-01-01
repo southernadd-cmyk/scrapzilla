@@ -30,6 +30,7 @@ const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(u.pa
   const keys=()=>page.evaluate(()=>Object.keys(localStorage).sort());
   let s=await open('who='+A+'&auto=0');
   s=await until(s=>!s.scan&&s.highlight==='cyan'&&s.calm&&s.big&&s.contrast&&s.interval===1,'hub settings arrive');
+  if(s.collection.filter(x=>x>0).length!==3)fail("Starting collection should contain only three fitted parts");
   if(s.cursor!==-1)fail('No resting stop first');await tap('Enter');if((await state()).mode!=='wreck')fail('Select acted on the resting stop');
   await page.waitForTimeout(3000);if((await state()).cursor!==-1)fail('The highlight moved by itself');
   await tap('Space');await shot('wreck');await pick(s.choices[0]);await until(s=>s.mode==='garage'&&!s.busy,'garage');await tap('Space');await shot('garage');await pick('Start yard');
@@ -39,6 +40,15 @@ const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(u.pa
   if(s.fight.press>=0&&!summary.includes('Crusher '))fail('Crusher not announced '+summary);
   if(s.choices.at(-1)!=='Menu'||s.choices.length!==s.options.length+1)fail('No menu in a fight '+s.choices);
   await pick('Menu');s=await until(s=>s.mode==='menu','menu');await tap('Space');await shot('menu');if(s.choices.at(-1)!=='Exit to hub')fail('No way back to the hub '+s.choices);
+  const beforeBook=JSON.stringify([s.bag,s.kit,s.fight,s.yard]);
+  const recorded=s.collection.filter(x=>x>0).length;if(recorded!==4)fail('Wreck was not recorded or unchosen wreck was counted');
+  await pick('Parts collection');s=await until(s=>s.mode==='collection','collection opens');
+  await shot('collection');await pick('Weapon');s=await until(s=>s.mode==='collection'&&s.collectionSlot===0,'weapon catalogue');
+  await shot('collection-weapon');await pick('Next page');await until(s=>s.collectionPage===1,'next collection page');
+  await pick('Read again');await until(s=>s.cursor===-1&&s.collectionPage===1,'read page again');
+  await pick('Back');await until(s=>s.collectionSlot===-1,'collection categories');await pick('Back');s=await until(s=>s.mode==='menu','return from collection');
+  if(JSON.stringify([s.bag,s.kit,s.fight,s.yard])!==beforeBook)fail('Collection altered the fight or parts');
+  if(!(await game().evaluate(()=>window.said.some(t=>t.includes('4 of 27 found')))))fail('Collection summary not spoken');
   await pick('How to play');await until(s=>s.mode==='help','help');await shot('help');await pick('Back');await until(s=>s.mode==='menu','menu again');
   await pick('Settings');await until(s=>s.mode==='settings','settings');await tap('Space');await shot('settings');await pick('Speech off');await until(s=>!s.speech,'speech off');
   if(!(await page.evaluate(()=>sent.some(m=>m.type==='narbe-voice-settings-changed'&&m.settings.ttsEnabled===false))))fail('The hub was not told about speech');
@@ -48,12 +58,14 @@ const server=http.createServer((q,r)=>{const u=new URL(q.url,'http://x');if(u.pa
   let k=await keys();if(!k.includes(`switch-hub-save-v1:${A}:scrapzilla:run`)||k.some(n=>n.startsWith('scrapzilla-')))fail('Saved in the wrong place '+k);
   const mine=await page.evaluate(k=>localStorage[k],`switch-hub-save-v1:${A}:scrapzilla:run`);
   // Another player starts afresh, with one switch and chosen parking.
-  s=await open('who='+B+'&park=chosen&plain=1');if(s.mode!=='wreck'||s.bag.length!==3)fail('Second player got the first one\'s run');
+  s=await open('who='+B+'&park=chosen&plain=1');if(s.mode!=='wreck'||s.bag.length!==3||s.collection.filter(x=>x>0).length!==3)fail('Second player got the first one\'s run');
   s=await until(s=>s.parked,'opens parked');await page.waitForTimeout(2500);if((await state()).cursor!==-1)fail('A parked highlight moved');
   await tap('Enter');s=await until(s=>!s.parked&&s.cursor===0,'a press starts it');if(s.mode!=='wreck')fail('Resuming chose something');await until(s=>s.cursor===1,'then it moves by itself');await shot('one-switch');
+  const autoPick=async name=>{let a=await until(s=>!s.busy,'idle auto select');if(a.parked){await tap('Enter');await until(s=>!s.parked,'resume scan')}await until(s=>s.choices[s.cursor]===name,'auto highlight '+name);await tap('Enter')};
+  await autoPick('Menu');await until(s=>s.mode==='menu','one-switch menu');await autoPick('Parts collection');await until(s=>s.mode==='collection','one-switch collection');await autoPick('Hull');await until(s=>s.collectionSlot===1,'one-switch hull');
   if(await page.evaluate(k=>localStorage[k],`switch-hub-save-v1:${A}:scrapzilla:run`)!==mine)fail('The first player\'s run was touched');
   // Select + Pause: the pause switch only ever pauses and resumes.
-  s=await open('who='+A+'&pause=1&park=auto&plain=1');if(s.mode!=='garage'||s.bag.length!==4)fail('The first player\'s run did not come back '+s.mode);
+  s=await open('who='+A+'&pause=1&park=auto&plain=1');if(s.mode!=='garage'||s.bag.length!==4||s.collection.filter(x=>x>0).length!==4)fail('The first player\'s run or collection did not come back '+s.mode);
   await until(s=>s.cursor===1,'scanning');await tap('Space');s=await until(s=>s.paused,'pauses');const held=s.cursor;await page.waitForTimeout(2500);if((await state()).cursor!==held)fail('Moved while paused');await tap('Space');await until(s=>!s.paused&&s.cursor!==held,'carries on');
   await until(s=>s.parked,'parks after a full round');
   console.log('HUB PASS',JSON.stringify({faults}));if(faults)fail('Runtime faults '+faults);

@@ -73,7 +73,7 @@ public partial class Yard
     [System.Serializable] class Facts
     {
         public string mode,note,over; public int cursor,tier,fps,turns; public bool busy,scan,parked,paused; public string highlight; public bool calm,big,contrast,speech; public float interval;
-        public string[] choices,details; public float[] spots; public int[] kit,mk,bag;
+        public string[] choices,details; public float[] spots; public int[] kit,mk,bag,collection; public int collectionSlot,collectionPage;
         public Brawl.Yard yard; public Brawl.State fight; public Brawl.Option[] options; public Brawl.Option last;
     }
     float shareAt;int sharedKey;
@@ -83,10 +83,10 @@ public partial class Yard
         int key=(cursor,resolving||smashing,(int)page*4+(parked?1:0)+(paused?2:0)+ownVersion*32,(int)stage,scan,note,st?.turn??0,run.n).GetHashCode();
         if(key==sharedKey&&Time.unscaledTime<shareAt)return;
         sharedKey=key;shareAt=Time.unscaledTime+.5f;
-        string mode=comparing>=0?"compare":settings?page.ToString().ToLower():stage.ToString().ToLower();
+        string mode=settings?page.ToString().ToLower():comparing>=0?"compare":stage.ToString().ToLower();
         bool fighting=stage==Stage.Fight;
         ShareState(JsonUtility.ToJson(new Facts{mode=mode,note=note,cursor=cursor,tier=lens.tier,fps=Mathf.RoundToInt(lens.fps),busy=smashing||resolving||stage==Stage.Drive,scan=scan,parked=parked,paused=paused,highlight=own.highlight,calm=own.reducedMotion,big=own.largeText,contrast=own.highContrast,speech=own.speech,interval=Delay,
-            choices=Choices(),details=Enumerable.Range(0,Choices().Length).Select(i=>string.Join(" / ",Detail(i))).ToArray(),spots=spots,kit=run.kit,mk=Marks,bag=run.bag.ToArray(),yard=run.yard,
+            choices=Choices(),details=Enumerable.Range(0,Choices().Length).Select(i=>string.Join(" / ",Detail(i))).ToArray(),spots=spots,kit=run.kit,mk=Marks,bag=run.bag.ToArray(),collection=book.best,collectionSlot=collectionSlot,collectionPage=collectionPage,yard=run.yard,
             fight=st??new Brawl.State(),options=fighting?options.ToArray():new Brawl.Option[0],last=last??new Brawl.Option(),over=st==null?"":Brawl.Over(st),turns=st?.turn??0}));
 #endif
     }
@@ -97,7 +97,8 @@ public partial class Yard
         string label=cursor<0?"~":Choices()[cursor];
         if(spoken==label)return;
         string intro=spoken==""?(settings?MenuNote():stage==Stage.Fight?YardWords.Sentences(note,YardWords.Situation(st,run.yard,run.kit)):note):"";
-        if(comparing>=0&&spoken=="")intro=ComparisonSpeech();
+        if(comparing>=0&&!settings&&spoken=="")intro=ComparisonSpeech();
+        if(page==Page.Collection&&spoken=="")intro=CollectionSpeech();
         if(page==Page.Help&&spoken=="")intro=YardWords.Sentences(new[]{intro}.Concat(Guide.Select(g=>g[0]+": "+g[1])).ToArray());
         string line=cursor<0?YardWords.Sentences(intro):YardWords.Sentences(new[]{intro,label}.Concat(Detail(cursor)).ToArray());
         if(line!="")SayMove(line);
