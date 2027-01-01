@@ -12,6 +12,7 @@ h1{margin:0;font-size:clamp(48px,11vw,150px);line-height:.9;font-weight:800;text
 p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
 #track{width:min(520px,76vw);height:12px;background:#ffffff1f;transform:skewX(-14deg)}
 #fill{height:100%;width:100%;background:#ffae2e;transform-origin:left;transform:scaleX(0);transition:transform .25s}
+#offline-speech{position:fixed;z-index:2;right:6px;top:6px;margin:0;padding:4px 8px;background:#151515;color:#ffe9bd;font-size:12px;pointer-events:none}
 #live{position:fixed;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #unity-warning{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:#7c1f12;color:#fff;padding:12px 18px;font-size:18px;display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -22,6 +23,7 @@ p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
 <div id="unity-loading-bar" role="status"><h1>Scrapzilla</h1><div id="track"><div id="fill"></div></div><p id="say">Opening the yard</p></div>
 <div id="unity-warning" role="alert"></div>
 <div id="live" aria-live="polite"></div>
+<p id="offline-speech" hidden></p>
 <script src="hub.js"></script>
 <script>
 window.Hub=YardHub.create(window);
@@ -33,7 +35,7 @@ s.src='Build/{{{ LOADER_FILENAME }}}';
 // The browser's HTTP cache may decline large responses; keep one version in CacheStorage.
 // Keep the original streaming Response, and let ordinary fetch work if storage is denied.
 function cacheUnityWasm(codeUrl, cacheName, isVersioned) {
-  if (!codeUrl || !window.isSecureContext) return () => {};
+  if (!codeUrl || !window.isSecureContext || new URL(document.baseURI).searchParams.get('hubOffline')==='1' || window.navigator?.onLine===false) return () => {};
   const url = new URL(codeUrl, document.baseURI);
   if (!isVersioned(url) || url.origin !== location.origin) return () => {};
   try { if (!window.caches) return () => {}; } catch (_) { return () => {}; }
@@ -85,6 +87,7 @@ s.onload=()=>{
  codeUrl:'Build/{{{ CODE_FILENAME }}}',
 #endif
  streamingAssetsUrl:'StreamingAssets',companyName:{{{ JSON.stringify(COMPANY_NAME) }}},productName:{{{ JSON.stringify(PRODUCT_NAME) }}},productVersion:{{{ JSON.stringify(PRODUCT_VERSION) }}},
+ ...(new URL(location.href).searchParams.get('hubOffline')==='1'||navigator.onLine===false?{cacheControl:()=> 'no-store'}:{}),
  devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),showBanner:show
 };
  const restoreFetch=cacheUnityWasm(build.codeUrl,'scrapzilla-versioned-wasm-v1',url=>/\/Build\/[\w.-]+\.wasm$/.test(url.pathname)&&/^\?v=[0-9a-f]{7,64}$/.test(url.search));

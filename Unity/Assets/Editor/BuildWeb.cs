@@ -67,7 +67,9 @@ public static class BuildWeb
         PlayerSettings.SetManagedStrippingLevel(UnityEditor.Build.NamedBuildTarget.WebGL,ManagedStrippingLevel.Medium);
         PlayerSettings.SetIl2CppCodeGeneration(UnityEditor.Build.NamedBuildTarget.WebGL,UnityEditor.Build.Il2CppCodeGeneration.OptimizeSize);
         EditorUserBuildSettings.SetPlatformSettings("WebGL","CodeOptimization","disksizelto");
-        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+        // Pages cannot set custom Content-Encoding headers. Unity's loader must inflate the .unityweb files itself.
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Brotli;
+        PlayerSettings.WebGL.decompressionFallback = true;
         var report = BuildPipeline.BuildPlayer(new[] { Path }, "build/WebGL", BuildTarget.WebGL, BuildOptions.None);
         if (report.summary.result != BuildResult.Succeeded) throw new System.Exception("Web build failed");
     }

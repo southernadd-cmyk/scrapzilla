@@ -2,12 +2,12 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import {createRequire} from 'node:module';
 const H=createRequire(import.meta.url)('../Unity/Assets/WebGLTemplates/Yard/hub.js');
 const A='a'.repeat(32),B='b'.repeat(32),here='https://x';
-function world({search='',path='/switch/',embedded=true,data=new Map(),synth}={}){
- const on={},sent=[],live={textContent:''},doc={referrer:embedded?here+path:'',hidden:false,getElementById:id=>id==='live'?live:null,addEventListener:(t,f)=>on['doc '+t]=f};
- const win={now:1000,location:{search,origin:here},document:doc,localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},performance:{now:()=>win.now},addEventListener:(t,f)=>on[t]=f,setTimeout:(f,ms)=>{win.due=[f,ms];return 1},clearTimeout:()=>{win.due=null},speechSynthesis:synth,SpeechSynthesisUtterance:function(t){this.text=t}};
+function world({search='',path='/switch/',embedded=true,data=new Map(),synth,online=true}={}){
+ const on={},sent=[],live={textContent:''},notice={hidden:true,textContent:''},doc={referrer:embedded?here+path:'',hidden:false,getElementById:id=>id==='live'?live:id==='offline-speech'?notice:null,addEventListener:(t,f)=>on['doc '+t]=f};
+ const win={now:1000,navigator:{onLine:online},location:{search,origin:here},document:doc,localStorage:{getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)},performance:{now:()=>win.now},addEventListener:(t,f)=>on[t]=f,setTimeout:(f,ms)=>{win.due=[f,ms];return 1},clearTimeout:()=>{win.due=null},speechSynthesis:synth,SpeechSynthesisUtterance:function(t){this.text=t}};
  win.parent=embedded?{location:{origin:here,pathname:path},postMessage:(m,o)=>sent.push([m,o])}:win;
  const hub=H.create(win),key=(t,code,x={})=>on[t]({code,preventDefault(){},...x});
- return{win,hub,sent,data,on,live,tell:(type,settings,x={})=>on.message({source:win.parent,origin:here,data:{type,settings},...x}),tap(code,ms=60){key('keydown',code);win.now+=ms;key('keyup',code)},key}}
+ return{win,hub,sent,data,on,live,notice,tell:(type,settings,x={})=>on.message({source:win.parent,origin:here,data:{type,settings},...x}),tap(code,ms=60){key('keydown',code);win.now+=ms;key('keyup',code)},key}}
 test('each player has their own save, and a bad launch saves nothing',()=>{
  const data=new Map(),open=(search,o={})=>world({search,data,...o}).hub,a=open('?hubProfile='+A),b=open('?hubProfile='+B),alone=open('',{embedded:false});
  a.save('run','one');alone.save('run','mine');assert.equal(a.load('run'),'one');assert.equal(b.load('run'),'');assert.equal(alone.load('run'),'mine');
@@ -46,4 +46,22 @@ test('speech-off still exposes announcement text and adjacent different switches
  const w=world();w.tell(H.SCAN,{autoScan:false});w.tell(H.VOICE,{ttsEnabled:false});
  const msg='Your health 4 of 4. Fuel for 13 turns. Momentum 0 of 5.';w.hub.say(msg);assert.equal(w.live.textContent,msg);assert.equal(w.hub.talking(),false);
  w.tap('Space',0);w.tap('Enter',0);assert.equal(w.hub.press(),1);assert.equal(w.hub.press(),2);assert.equal(w.hub.press(),0);
+});
+
+test('offline pinned launch only uses explicitly local voices; no local voice releases scanning',()=>{
+ const said=[],network={name:'Network',lang:'en-GB',localService:false},local={name:'Device',lang:'en-GB',localService:true};
+ const synth={cancel(){},speak:u=>said.push(u),getVoices:()=>[network,local]};
+ const w=world({search:'?hubOffline=1',synth});
+ w.tell(H.VOICE,{voiceName:'Network'});w.hub.say('Device only');assert.equal(said[0].voice,local);
+ assert.equal(w.notice.textContent,'Offline device voice (may vary)');w.win.due[0]();assert.equal(w.hub.talking(),false);
+ synth.getVoices=()=>[network];w.hub.say('No local voice');assert.equal(said.length,1);assert.equal(w.live.textContent,'No local voice');
+ assert.equal(w.notice.textContent,'Offline speech unavailable');assert.equal(w.hub.talking(),false);
+ w.hub.change({ttsEnabled:false});assert.equal(w.notice.textContent,'Offline speech off');
+});
+test('disconnect cancels online voice and releases wait',()=>{
+ const said=[];let cancellations=0;const remote={name:'Network',lang:'en-GB',localService:false};
+ const w=world({synth:{getVoices:()=>[remote],speak:u=>said.push(u),cancel(){cancellations++}}});
+ w.hub.say('Online');assert.equal(w.hub.talking(),true);const was=cancellations;
+ w.win.navigator.onLine=false;w.on.offline();assert.equal(w.hub.talking(),false);assert.ok(cancellations>was);
+ w.hub.say('Offline');assert.equal(said.length,1);assert.equal(w.live.textContent,'Offline');
 });
