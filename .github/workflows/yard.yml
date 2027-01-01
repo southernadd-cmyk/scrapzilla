@@ -16,7 +16,7 @@ jobs:
         with:
           dotnet-version: 8.0.x
       - run: dotnet run --project Tests/Rules.csproj
-      - run: node --test Tests/hub.test.mjs
+      - run: node --test Tests/hub.test.mjs Tests/wasm-cache.test.cjs
       - id: check
         env:
           READY: ${{ secrets.UNITY_LICENSE != '' && secrets.UNITY_EMAIL != '' && secrets.UNITY_PASSWORD != '' }}
