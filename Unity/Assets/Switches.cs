@@ -15,7 +15,7 @@ public partial class Yard
     int cursor=-1,loops;
     bool parked,paused;
     float next;
-    enum Page { None, Menu, Settings, Fresh, Help }
+    enum Page { None, Menu, Settings, Fresh, Help, Collection }
     Page page;
     bool settings=>page!=Page.None;
     bool scan=>own.auto;
@@ -96,15 +96,17 @@ public partial class Yard
             case Page.Settings:return new[]{scan?"Use 2 switches":"Use 1 switch","Scan "+Delay+"s",own.speech?"Speech off":"Speech on","Back"};
             case Page.Fresh:return new[]{"Keep this run","Start again"};
             case Page.Help:return new[]{"Back"};
+            case Page.Collection:return collectionSlot<0?new[]{"Weapon","Hull","Drive","Back"}:new[]{"Next page","Read again","Back"};
         }
-        return own.embedded?new[]{"Back to game","How to play","Settings","New run","Exit to hub"}:new[]{"Back to game","How to play","Settings","New run"};
+        return own.embedded?new[]{"Back to game","How to play","Settings","New run","Parts collection","Exit to hub"}:new[]{"Back to game","How to play","Settings","New run","Parts collection"};
     }
     string MenuNote()
     {
         switch(page)
         {
             case Page.Settings:return own.embedded?"Changes here are kept for your player in every game.":"Setup: Space is the Next switch, Enter is the Select switch.";
-            case Page.Fresh:return "Start again from the first yard? You lose your parts.";
+            case Page.Fresh:return "Start again from the first yard? Your equipment resets, but your collection record stays.";
+            case Page.Collection:return collectionSlot<0?"Parts collection · "+book.Summary():Slots[collectionSlot]+" · Page "+(collectionPage+1)+" of 3";
             case Page.Help:return "How to play";
         }
         return stage==Stage.Fight?"Paused. Leaving now starts this yard again next time.":"Paused. Your run is saved.";
@@ -118,10 +120,19 @@ public partial class Yard
         new[]{"Garage","Match your gear to the yard"}};
     void ChooseMenu(string pick)
     {
+        if(page==Page.Collection)
+        {
+            if(pick=="Back"){if(collectionSlot<0)Open(Page.Menu);else {collectionSlot=-1;Rewind();}}
+            else if(pick=="Next page"){collectionPage=(collectionPage+1)%3;Rewind();}
+            else if(pick=="Read again")Rewind();
+            else {collectionSlot=System.Array.IndexOf(Slots,pick);collectionPage=0;Rewind();}
+            return;
+        }
         switch(pick)
         {
             case "Back to game":case "Keep this run":Open(Page.None);return;
             case "How to play":Open(Page.Help);return;
+            case "Parts collection":collectionSlot=-1;collectionPage=0;Open(Page.Collection);return;
             case "Settings":Open(Page.Settings);return;
             case "New run":Open(Page.Fresh);return;
             case "Back":Open(Page.Menu);return;

@@ -20,6 +20,10 @@ Select Weapon, Hull or Drive when you have a spare. Compare the fitted part with
 
 Health is your starting health. Damage is the most health you can take from rivals with one opening action. Move is the furthest you can end up from your starting space with one opening action. These figures are calculated before rivals and conveyors move, and can come from different actions. Advice about collecting a crate or holding a spot includes the rest of the turn.
 
+### Parts collection
+
+Open Menu → Parts collection to see how many of the 27 parts you have actually kept, by equipment slot. The record also remembers Mk 2 upgrades earned by keeping two copies in the same run. Starting a new run resets equipment as usual, but retains the collection record. Offers not accepted and parts destroyed in the yard do not count. Existing saves contribute their current owned parts; earlier discarded run history cannot be reconstructed. The record is per player and does not grant gear or alter combat.
+
 Generated yards are checked by the rules engine for a feasible winning loadout using owned equipment. If the normal draws cannot pass, verified reserve layouts preserve the objective and final Compactor reinforcement. This is a rules-level solvability check, not a guarantee that every action or every equipment choice will succeed.
 
 Details of the rules, equipment and objectives: [Design/yard-fight.md](Design/yard-fight.md).

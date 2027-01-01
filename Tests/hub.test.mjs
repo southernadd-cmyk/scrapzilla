@@ -11,8 +11,10 @@ function world({search='',path='/switch/',embedded=true,data=new Map(),synth}={}
 test('each player has their own save, and a bad launch saves nothing',()=>{
  const data=new Map(),open=(search,o={})=>world({search,data,...o}).hub,a=open('?hubProfile='+A),b=open('?hubProfile='+B),alone=open('',{embedded:false});
  a.save('run','one');alone.save('run','mine');assert.equal(a.load('run'),'one');assert.equal(b.load('run'),'');assert.equal(alone.load('run'),'mine');
- assert.ok(data.has(`switch-hub-save-v1:${A}:scrapzilla:run`));const size=data.size;
- for(const bad of[open('?hubProfile=nonsense'),open('?hubProfile='+A,{path:'/elsewhere/'}),open('?hubProfile='+A,{embedded:false}),open(`?hubProfile=${A}&hubProfile=${B}`)]){assert.equal(bad.save('run','x'),false);assert.equal(bad.load('run'),'')}
+ a.save('collection','record A');b.save('collection','record B');alone.save('collection','standalone record');
+ assert.equal(a.load('collection'),'record A');assert.equal(b.load('collection'),'record B');assert.equal(alone.load('collection'),'standalone record');
+ assert.ok(data.has(`switch-hub-save-v1:${A}:scrapzilla:collection`));assert.ok(data.has(`switch-hub-save-v1:${A}:scrapzilla:run`));const size=data.size;
+ for(const bad of[open('?hubProfile=nonsense'),open('?hubProfile='+A,{path:'/elsewhere/'}),open('?hubProfile='+A,{embedded:false}),open(`?hubProfile=${A}&hubProfile=${B}`)]){assert.equal(bad.save('run','x'),false);assert.equal(bad.load('run'),'');assert.equal(bad.save('collection','x'),false);assert.equal(bad.load('collection'),'')}
  assert.equal(data.size,size)});
 test('shared settings are asked for, checked and taken',()=>{
  const w=world({search:'?hubProfile='+A}),s=w.hub.settings;assert.deepEqual(w.sent.map(m=>m[0].type),['narbe-scan-settings-request','narbe-voice-settings-request','switch-hub-display-settings-request']);assert.ok(w.sent.every(m=>m[1]===here));
