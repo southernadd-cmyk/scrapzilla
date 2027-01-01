@@ -1,0 +1,55 @@
+name: Verify offline playable release
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  offline-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check deterministic offline manifest
+        run: |
+          node Tools/generate-offline-manifest.cjs . scrapzilla index.html hub.js hub.config.json cover.webp Build
+          git diff --exit-code -- offline-manifest.json
+      - name: Validate release files and Brotli fallback
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const crypto = require('node:crypto');
+          const zlib = require('node:zlib');
+          const sha = b => crypto.createHash('sha256').update(b).digest('hex');
+          const manifest = JSON.parse(fs.readFileSync('offline-manifest.json'));
+          const config = JSON.parse(fs.readFileSync('hub.config.json'));
+          assert.equal(manifest.gameId, 'scrapzilla');
+          assert.equal(manifest.entry, 'index.html');
+          assert.equal(config.id, 'scrapzilla');
+          assert.equal(config.profileSaves, 1);
+          assert.equal(config.launchPath, './');
+          assert.ok(manifest.totalBytes <= 256*1024*1024);
+          assert.deepEqual(manifest.files.map(f=>f.path), [
+            'Build/WebGL.data.unityweb', 'Build/WebGL.framework.js.unityweb',
+            'Build/WebGL.loader.js', 'Build/WebGL.wasm.unityweb',
+            'cover.webp', 'hub.config.json', 'hub.js', 'index.html'
+          ]);
+          assert.equal(sha(fs.readFileSync('offline-worker.js')), '7047be91bfad295379b4df06e5514417f9629361849adcd5cfad17236c51a620');
+          assert.equal(fs.readFileSync('hub.js','utf8'), fs.readFileSync('Unity/Assets/WebGLTemplates/Yard/hub.js','utf8'));
+          const data = zlib.brotliDecompressSync(fs.readFileSync('Build/WebGL.data.unityweb'));
+          const wasm = zlib.brotliDecompressSync(fs.readFileSync('Build/WebGL.wasm.unityweb'));
+          const framework = zlib.brotliDecompressSync(fs.readFileSync('Build/WebGL.framework.js.unityweb'));
+          assert.equal(data.subarray(0,15).toString(), 'UnityWebData1.0');
+          assert.equal(wasm.subarray(0,4).toString('hex'), '0061736d');
+          assert.ok(framework.length > 10000);
+          const html = fs.readFileSync('index.html','utf8');
+          const pins = Array.from(html.matchAll(/Build\/WebGL\.[\w.]+\?v=([0-9a-f]{7,64})/g), m=>m[1]);
+          assert.equal(pins.length,4); assert.equal(new Set(pins).size,1);
+          for (const f of manifest.files.filter(f=>f.path.startsWith('Build/'))) assert.ok(html.includes(f.path+'?v='+pins[0]));
+          assert.match(html,/hubOffline/); assert.match(html,/offline-speech/);
+          console.log('Verified',manifest.files.length,'runtime files',manifest.totalBytes,'bytes',manifest.version);
+          NODE

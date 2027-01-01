@@ -1,0 +1,68 @@
+name: Assemble exact Scrapzilla offline candidate
+on:
+  push:
+    branches: [release/offline-brotli-123a9ea]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  assemble:
+    if: github.repository == 'southernadd-cmyk/scrapzilla' && github.ref == 'refs/heads/release/offline-brotli-123a9ea'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Retrieve the exact fully tested licensed build
+        uses: actions/download-artifact@v4
+        with:
+          name: scrapzilla-yard
+          run-id: 53209991946
+          github-token: ${{ github.token }}
+          repository: southernadd-cmyk/scrapzilla
+          path: ${{ runner.temp }}/scrapzilla-licensed-release
+      - name: Assemble and verify release bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          artifact="$RUNNER_TEMP/scrapzilla-licensed-release/Unity/build/WebGL"
+          test -f "$artifact/index.html"
+          test "$(find "$artifact" -type f | wc -l)" -eq 6
+          (
+            cd "$artifact"
+            sha256sum -c <<'HASH'
+          411ffc654c42cf46993dafee6479de14f2aa122e2c55be2932e704b190957654  index.html
+          7d043833ed7007697c9d9baee6c9c2f10b1aa9a451cc0d7c42eeba39992593c1  hub.js
+          6b4440a013612b05260a927c3f1f5717cfcc4336cbc0bdeb881cf112de8c5697  Build/WebGL.data.unityweb
+          dfc0b76a9994ac7f4f0c5c7dff24080d2fbbc050cb864dd219c24ab4981d885e  Build/WebGL.framework.js.unityweb
+          e44cd8cc059d6d64681c04fa76114a116f4ffcebe5300276a75542bca73c1670  Build/WebGL.loader.js
+          751d0b731b646c2878248befdc2b012e95108ec7dabcf55e12b4ebe6bd28afc8  Build/WebGL.wasm.unityweb
+          HASH
+          )
+          cp "$artifact/index.html" index.html
+          cp "$artifact/hub.js" hub.js
+          cp "$artifact/Build/WebGL.data.unityweb" "$artifact/Build/WebGL.framework.js.unityweb" "$artifact/Build/WebGL.loader.js" "$artifact/Build/WebGL.wasm.unityweb" Build/
+          git rm Build/WebGL.data Build/WebGL.framework.js Build/WebGL.wasm
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          p=Path('index.html')
+          s,n=re.subn(r"(Build/WebGL\.[\w.]+)(['\"])",r"\1?v=123a9ea\2",p.read_text())
+          assert n==4,n
+          p.write_text(s)
+          PY
+          node Tools/generate-offline-manifest.cjs . scrapzilla index.html hub.js hub.config.json cover.webp Build
+          sha256sum -c <<'HASH'
+          6608769acdc5e324d64064e841c3bb6aecc21bf9e91f1e78135ad5245b4344c7  index.html
+          7917ce19057456036261e7ca184cb2f12f431b7f4fcc977f62ed8a36a0b6df4f  offline-manifest.json
+          7047be91bfad295379b4df06e5514417f9629361849adcd5cfad17236c51a620  offline-worker.js
+          52939afe9a311ab8b64cafc1e71f7a6345c60121e6ca9dad79ea79488e399467  hub.config.json
+          a632fad8359f66839d082f34e2b58d547a4497609ba924562d87d69cf83dcab2  cover.webp
+          HASH
+          git add index.html hub.js Build/WebGL.data.unityweb Build/WebGL.framework.js.unityweb Build/WebGL.loader.js Build/WebGL.wasm.unityweb offline-manifest.json
+          git rm .github/workflows/assemble-offline-release.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Publish exact licensed Brotli playable snapshot"
+          git push origin HEAD:refs/heads/release/offline-brotli-123a9ea
