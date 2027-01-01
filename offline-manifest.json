@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "gameId": "scrapzilla",
+  "version": "e51a27d69160ca53ab6125a9e66683911d204dbde0817e486b04d2c407df82c5",
+  "entry": "index.html",
+  "files": [
+    {
+      "path": "Build/WebGL.data.unityweb",
+      "bytes": 17539974,
+      "sha256": "6b4440a013612b05260a927c3f1f5717cfcc4336cbc0bdeb881cf112de8c5697"
+    },
+    {
+      "path": "Build/WebGL.framework.js.unityweb",
+      "bytes": 68507,
+      "sha256": "dfc0b76a9994ac7f4f0c5c7dff24080d2fbbc050cb864dd219c24ab4981d885e"
+    },
+    {
+      "path": "Build/WebGL.loader.js",
+      "bytes": 117365,
+      "sha256": "e44cd8cc059d6d64681c04fa76114a116f4ffcebe5300276a75542bca73c1670"
+    },
+    {
+      "path": "Build/WebGL.wasm.unityweb",
+      "bytes": 3323036,
+      "sha256": "751d0b731b646c2878248befdc2b012e95108ec7dabcf55e12b4ebe6bd28afc8"
+    },
+    {
+      "path": "cover.webp",
+      "bytes": 105154,
+      "sha256": "a632fad8359f66839d082f34e2b58d547a4497609ba924562d87d69cf83dcab2"
+    },
+    {
+      "path": "hub.config.json",
+      "bytes": 579,
+      "sha256": "52939afe9a311ab8b64cafc1e71f7a6345c60121e6ca9dad79ea79488e399467"
+    },
+    {
+      "path": "hub.js",
+      "bytes": 7839,
+      "sha256": "7d043833ed7007697c9d9baee6c9c2f10b1aa9a451cc0d7c42eeba39992593c1"
+    },
+    {
+      "path": "index.html",
+      "bytes": 5955,
+      "sha256": "6608769acdc5e324d64064e841c3bb6aecc21bf9e91f1e78135ad5245b4344c7"
+    }
+  ],
+  "totalBytes": 21168409
+}

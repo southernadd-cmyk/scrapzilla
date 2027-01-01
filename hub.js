@@ -36,7 +36,7 @@ function create(win){
  const ask=()=>{for(const t of['narbe-scan-settings-request','narbe-voice-settings-request','switch-hub-display-settings-request'])post({type:t})};
  function hear(e){
   if(e.source!==win.parent||e.origin!==(origin||win.location.origin)||!plain(e.data))return;
-  if(take(e.data.type,e.data.settings,s))version++}
+  if(take(e.data.type,e.data.settings,s)){version++;if(!s.speech)hush();offlineNotice()}}
  // Repeats from a held switch never count, and neither does a second press inside the player's filter time.
  const code=e=>e.code==='NumpadEnter'?'Enter':e.code||(e.key===' '?'Space':e.key);
  function down(e){
@@ -45,14 +45,21 @@ function create(win){
   k.last=now;if(queue.length<2)queue.push(code(e)==='Space'?1:2)}
  function up(e){const k=key[code(e)];if(!k)return;e.preventDefault();k.down=false;if(k.ok)k.last=win.performance.now()}
  const release=()=>{queue.length=0;for(const k of Object.values(key))k.down=false};
+ const offline=()=>new URLSearchParams(win.location.search).get('hubOffline')==='1'||win.navigator?.onLine===false;
  function voice(){
-  const all=win.speechSynthesis.getVoices?.()||[],en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),list=en.length?en:all;
+  const all=(win.speechSynthesis?.getVoices?.()||[]).filter(v=>!offline()||v.localService===true),en=all.filter(v=>/^en([-_]|$)/i.test(v.lang)),list=en.length?en:all;
   return list.find(v=>v.name===s.voiceName)||list[s.voiceIndex]||list[0]||null}
+ function offlineNotice(){
+  const note=win.document.getElementById('offline-speech');if(!note)return;
+  note.hidden=!offline();
+  if(offline())note.textContent=!s.speech?'Offline speech off':voice()?'Offline device voice (may vary)':'Offline speech unavailable';
+ }
  function hush(){token++;talking=false;win.clearTimeout(timer);try{win.speechSynthesis?.cancel()}catch(_){}}
  function say(text){
   const live=win.document.getElementById('live');if(live&&text)live.textContent=text;
-  hush();if(!text||!s.speech||!win.speechSynthesis||!win.SpeechSynthesisUtterance)return;
-  const t=token,u=new win.SpeechSynthesisUtterance(text),v=voice(),end=()=>{if(t===token){talking=false;win.clearTimeout(timer)}};if(v)u.voice=v;
+  hush();offlineNotice();if(!text||!s.speech||!win.speechSynthesis||!win.SpeechSynthesisUtterance)return;
+  const v=voice();if(offline()&&!v)return;
+  const t=token,u=new win.SpeechSynthesisUtterance(text),end=()=>{if(t===token){talking=false;win.clearTimeout(timer)}};if(v)u.voice=v;
   u.rate=s.rate;u.pitch=s.pitch;u.volume=s.volume;u.onend=u.onerror=end;talking=true;
   // A voice that never reports its end must not stop the highlight for good.
   timer=win.setTimeout(end,Math.max(2500,text.length*130/s.rate));try{win.speechSynthesis.speak(u)}catch(_){end()}}
@@ -63,6 +70,8 @@ function create(win){
   if(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches)s.reducedMotion=true;
   const p=read(ID+'-settings');if(plain(p)){take(SCAN,p,s);take(VOICE,p,s);s.pause=false}
  }
+ win.addEventListener('offline',()=>{hush();offlineNotice()});win.addEventListener('online',offlineNotice);
+ win.speechSynthesis?.addEventListener?.('voiceschanged',offlineNotice);offlineNotice();
  win.addEventListener('keydown',down,true);win.addEventListener('keyup',up,true);win.addEventListener('blur',release);
  win.document.addEventListener('visibilitychange',()=>{if(win.document.hidden){release();hush()}});
  return{
@@ -74,7 +83,7 @@ function create(win){
   // A change made in the game goes to the hub, which shares it with every game. On its own, the game remembers it.
   change(p){
    const scan={},talk={};if('autoScan'in p)scan.autoScan=p.autoScan;if('scanInterval'in p)scan.scanInterval=p.scanInterval;if('ttsEnabled'in p)talk.ttsEnabled=p.ttsEnabled;
-   take(SCAN,scan,s);take(VOICE,talk,s);version++;if(!s.speech)hush();
+   take(SCAN,scan,s);take(VOICE,talk,s);version++;if(!s.speech)hush();offlineNotice();
    if(embedded){if(Object.keys(scan).length)post({type:SCAN,settings:scan});if(Object.keys(talk).length)post({type:VOICE,settings:talk})}
    else try{store().setItem(ID+'-settings',JSON.stringify({autoScan:s.auto,scanInterval:s.interval,ttsEnabled:s.speech}))}catch(_){}},
   exit(){hush();post({action:'focusBackButton'})}}}
