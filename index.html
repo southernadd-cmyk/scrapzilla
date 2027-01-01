@@ -22,16 +22,16 @@ p{margin:0;font-size:clamp(17px,2vw,24px);color:#ffb340}
 <div id="unity-loading-bar" role="status"><h1>Scrapzilla</h1><div id="track"><div id="fill"></div></div><p id="say">Opening the yard</p></div>
 <div id="unity-warning" role="alert"></div>
 <div id="live" aria-live="polite"></div>
-<script src="hub.js?v=aae8907"></script>
+<script src="hub.js?v=62f19e8"></script>
 <script>
 window.Hub=YardHub.create(window);
 const canvas=document.getElementById('unity-canvas'),bar=document.getElementById('unity-loading-bar'),fill=document.getElementById('fill'),warn=document.getElementById('unity-warning'),say=document.getElementById('say');
 function show(m,t){warn.textContent=m;warn.style.display='block';if(t!=='error')setTimeout(()=>warn.style.display='none',6000)}
 const s=document.createElement('script');
-s.src='Build/WebGL.loader.js?v=aae8907';
+s.src='Build/WebGL.loader.js?v=62f19e8';
 s.onload=()=>createUnityInstance(canvas,{
- dataUrl:'Build/WebGL.data?v=aae8907',frameworkUrl:'Build/WebGL.framework.js?v=aae8907',
- codeUrl:'Build/WebGL.wasm?v=aae8907',
+ dataUrl:'Build/WebGL.data?v=62f19e8',frameworkUrl:'Build/WebGL.framework.js?v=62f19e8',
+ codeUrl:'Build/WebGL.wasm?v=62f19e8',
  streamingAssetsUrl:'StreamingAssets',companyName:"DefaultCompany",productName:"Scrapzilla Yard",productVersion:"1.0",
  devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5),showBanner:show
 },p=>{fill.style.transform='scaleX('+p+')';if(p>=.9)say.textContent='Stacking the wrecks'}).then(()=>{bar.style.opacity=0;setTimeout(()=>bar.style.display='none',600);canvas.focus()}).catch(e=>show(String(e),'error'));
